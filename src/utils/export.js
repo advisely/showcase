@@ -152,7 +152,7 @@ const readZip = async (file, limit) => {
   if (!Array.isArray(data?.cards)) return data;
   checkCount(data); // before any media is unpacked
 
-  const cards = await Promise.all(data.cards.map(async (card) => {
+  const withMedia = async (card) => {
     const video = card?.mediaType === 'video' && typeof card.mediaPath === 'string' && zip.file(card.mediaPath);
     if (!video) return card;
     const mime = /^video\/[\w.+-]+$/.test(card.mediaMime) ? card.mediaMime : 'video/mp4';
@@ -161,7 +161,9 @@ const readZip = async (file, limit) => {
       videoFilename: card.videoFilename ?? card.mediaPath.replace(/^media\//, ''),
       mediaSrc: await asDataUrl(new Blob(await unpack(card.mediaPath), { type: mime })),
     };
-  }));
+  };
+  const cards = [];
+  for (const card of data.cards) cards.push(await withMedia(card)); // one by one, so that the limit stops all of it
   return { ...data, cards };
 };
 

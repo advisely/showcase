@@ -142,6 +142,19 @@ describe('files', () => {
     await expect(readPresentationFile(many, { maxUnpacked: manySize })).rejects.toThrow('more than this app can show');
   });
 
+  test('nothing more is unpacked once the limit is passed', async () => {
+    const { default: JSZip } = await import('jszip');
+    const zip = new JSZip();
+    const json = JSON.stringify({ cards: Array(50).fill({ mediaType: 'video', mediaPath: 'media/v.mp4' }) });
+    zip.file('presentation.json', json);
+    zip.file('media/v.mp4', 'A'.repeat(1000));
+    const unpacked = vi.spyOn(Object.getPrototypeOf(zip.file('media/v.mp4')), 'internalStream');
+    const bytes = await zip.generateAsync({ type: 'arraybuffer' });
+    unpacked.mockClear();
+    await expect(readPresentationFile(file(bytes, 'a.zip'), { maxUnpacked: json.length + 1500 })).rejects.toThrow('too large to open');
+    expect(unpacked).toHaveBeenCalledTimes(3); // presentation.json, one video that fits and one that does not
+  });
+
   test('a file with far too many cards is refused', async () => {
     await expect(readPresentationFile(file(JSON.stringify({ cards: Array(5001).fill({}) }), 'a.json'))).rejects.toThrow('more than this app can show');
   });
