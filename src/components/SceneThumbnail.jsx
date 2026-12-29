@@ -22,7 +22,9 @@ const SceneThumbnail = ({ area, width }) => {
   const [isNear, setIsNear] = useState(false);
   useEffect(() => {
     // The observer of the window the picture is in: the presenter has one of its own
-    const observer = new ref.current.ownerDocument.defaultView.IntersectionObserver(([entry]) => setIsNear(entry.isIntersecting), { rootMargin: '200px' });
+    const { IntersectionObserver } = ref.current.ownerDocument.defaultView;
+    // The margin only counts for the list that scrolls, so that is the root where there is one
+    const observer = new IntersectionObserver((entries) => setIsNear(entries.at(-1).isIntersecting), { root: ref.current.closest('ol'), rootMargin: '200px' });
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);
@@ -35,7 +37,7 @@ const SceneThumbnail = ({ area, width }) => {
   const place = ({ position, size }) => ({ position: 'absolute', left: position.x, top: position.y, width: size?.width, height: size?.height });
 
   return (
-    <div ref={ref} aria-hidden="true" style={{ position: 'relative', margin: '0 auto', width: area.width * scale, height: area.height * scale, textAlign: 'left', overflow: 'hidden', borderRadius: 6, background: backgroundOf(background) }}>
+    <div ref={ref} aria-hidden="true" style={{ position: 'relative', margin: '0 auto', width: area.width * scale, height: area.height * scale, textAlign: 'left', overflow: 'hidden', borderRadius: 6, background: isNear ? backgroundOf(background) : background.color }}>
       <div style={{ position: 'absolute', transformOrigin: '0 0', transform: `scale(${scale}) translate(${area.width / 2 - area.x}px, ${area.height / 2 - area.y}px)` }}>
         {isNear && groups.filter(group => !group.hidden && reaches(group, area)).slice(0, MAX_ITEMS).map(group => (
           <div key={group.id} style={{ ...place(group), border: `4px solid ${group.style.color}`, borderRadius: 12, color: 'white', fontSize: 24, padding: 12, boxSizing: 'border-box', overflow: 'hidden' }}>

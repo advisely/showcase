@@ -264,6 +264,7 @@ const useStore = create((set, get) => ({
     allowReplacing();
     set({
     ...state,
+    presenting: null, // its scenes are gone
     maximizedCard: null,
     editingTextField: null,
     selectedGroupId: null,
@@ -319,6 +320,7 @@ const useStore = create((set, get) => ({
   } : state)),
 
   toggleOverview: () => set((state) => (state.presenting ? {
+    maximizedCard: null,
     presenting: { ...state.presenting, overview: !state.presenting.overview },
   } : state)),
 

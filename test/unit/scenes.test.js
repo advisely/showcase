@@ -113,6 +113,23 @@ describe('scenes', () => {
     expect(store()).toMatchObject({ presenting: null, panX: 12, panY: 34 });
   });
 
+  test('opening another presentation ends the show, as its scenes are gone', () => {
+    store().addScene(area());
+    store().addScene(area(100));
+    store().startPresenting(1);
+    store().applyPresentation(parse({}));
+    expect(store().presenting).toBeNull();
+  });
+
+  test('showing the whole board closes an open card', () => {
+    store().addScene(area());
+    store().startPresenting(0);
+    store().setMaximizedCard('card-0');
+    store().toggleOverview();
+    expect(store().presenting.overview).toBe(true);
+    expect(store().maximizedCard).toBeNull();
+  });
+
   test('without scenes there is nothing to present', () => {
     store().startPresenting(0);
     store().showScene(1);

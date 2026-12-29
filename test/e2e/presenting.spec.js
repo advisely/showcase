@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { addMedia, cards, image } from '../helpers.js';
+import { addMedia, cards, image, PNG } from '../helpers.js';
 
 const panel = (page) => page.getByRole('complementary', { name: 'Scenes' });
 const status = (page) => page.locator('p[aria-live]');
@@ -139,12 +139,15 @@ test('a list of many scenes over a full board opens at once', async ({ page }) =
   await page.goto('/');
   const textFields = Array.from({ length: 400 }, (_, n) => ({ id: `text-${n}`, text: `Text ${n}`, fontSize: 20, position: { x: 100, y: 100 } }));
   const scenes = Array.from({ length: 200 }, (_, n) => ({ id: `scene-${n}`, area: { x: 300, y: 200, width: n ? 800 : 20, height: n ? 450 : 20_000 } }));
-  await page.locator('input[accept=".json,.zip"]').setInputFiles({ name: 'g.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ cards: [], textFields, scenes })) });
+  await page.locator('input[accept=".json,.zip"]').setInputFiles({ name: 'g.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ cards: [], textFields, scenes, background: { mode: 'image', image: `data:image/png;base64,${PNG.toString('base64')}` } })) });
   await expect(page.getByText('Presentation loaded')).toBeVisible();
   await page.getByTitle('Scenes and presenting').click();
   await expect(page.getByLabel('Name of scene 200')).toBeAttached();
   await page.waitForTimeout(500);
   expect(await panel(page).locator('*').count()).toBeLessThan(5000); // 80,000 when all are drawn
+  const withBackground = await panel(page).locator('li [aria-hidden]').evaluateAll((all) => all.filter((el) => el.style.background.includes('url(')).length);
+  expect(withBackground).toBeGreaterThan(0);
+  expect(withBackground).toBeLessThan(20); // each holds a copy of the image
   expect((await panel(page).locator('li').first().boundingBox()).height).toBeLessThan(450);
   await expect(page.getByRole('button', { name: '+ Add this view' })).toBeDisabled();
 });

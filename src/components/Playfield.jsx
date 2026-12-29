@@ -69,7 +69,7 @@ const Playfield = () => {
   const setZoom = useStore(state => state.setZoom);
   const saveToStorage = useStore(state => state.saveToStorage);
   const presenting = useStore(state => state.presenting);
-  const scenes = useStore(state => state.scenes);
+  const scenes = useStore(state => (state.presenting ? state.scenes : null)); // typing in the list of scenes must not draw the canvas again
   const canvasSize = useStore(state => state.canvasSize);
   const setCanvasSize = useStore(state => state.setCanvasSize);
 
