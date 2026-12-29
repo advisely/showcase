@@ -2,6 +2,7 @@ import { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { DndContext, useSensor, useSensors, MouseSensor, TouchSensor, pointerWithin, rectIntersection } from '@dnd-kit/core';
 import useStore from '../store/useStore';
+import { cardsInView, presentedCamera } from '../utils/camera';
 import Card from './Card';
 import GroupContainer from './GroupContainer';
 import LayoutGuides from './LayoutGuides';
@@ -67,6 +68,9 @@ const Playfield = () => {
   const setPan = useStore(state => state.setPan);
   const setZoom = useStore(state => state.setZoom);
   const saveToStorage = useStore(state => state.saveToStorage);
+  const presenting = useStore(state => state.presenting);
+  useStore(state => state.canvasSize); // the camera below follows it
+  const setCanvasSize = useStore(state => state.setCanvasSize);
 
   // Use MouseSensor for reliable long-distance dragging (doesn't lose pointer like PointerSensor)
   // Also add TouchSensor for mobile support
@@ -361,8 +365,20 @@ const Playfield = () => {
     }
   }, [background]);
 
+  // The camera needs to know the size of the canvas on screen
+  useEffect(() => {
+    const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
+      if (width && height) setCanvasSize({ width, height });
+    });
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [setCanvasSize]);
+
+  // While presenting, the scene decides what is in view. The user's own zoom and position stay as they were
+  const camera = (presenting && presentedCamera(useStore.getState())) || { zoomLevel, panX, panY };
+
   const playfieldStyle = {
-    transform: `translate(${panX}px, ${panY}px) scale(${zoomLevel})`,
+    transform: `translate(${camera.panX}px, ${camera.panY}px) scale(${camera.zoomLevel})`,
     transformOrigin: 'center center',
     cursor: interactionMode === 'hand'
       ? (isPanning ? 'grabbing' : 'grab')
@@ -397,13 +413,7 @@ const Playfield = () => {
   };
 
   // Filter cards: hide cards that are in non-expanded or hidden groups
-  const visibleCards = cards.filter(card => {
-    if (!card.groupId) return true; // Ungrouped cards are always visible
-    const cardGroup = groups.find(g => g.id === card.groupId);
-    if (!cardGroup) return true; // Show if group not found (orphaned card)
-    if (cardGroup.hidden) return false; // Hide cards in hidden groups
-    return cardGroup.expanded === true; // Only show if explicitly expanded
-  });
+  const visibleCards = cardsInView(cards, groups);
 
   const playfieldContent = (
     <div
@@ -414,7 +424,7 @@ const Playfield = () => {
       onClick={handlePlayfieldClick}
       onDragStart={(e) => e.preventDefault()}
     >
-      <LayoutGuides />
+      {!presenting && <LayoutGuides />}
       {/* Render groups first (behind cards) */}
       {/* Expanded groups get zIndex boost (100+), selected expanded group gets 150 */}
       {sortedGroups.map((group, index) => (
@@ -442,11 +452,12 @@ const Playfield = () => {
   // Background is now handled via CSS custom properties
   return (
     <>
-    <GroupsPanel />
+    {!presenting && <GroupsPanel />}
     <GroupSettingsModal />
     <div
       ref={containerRef}
-      className={`playfield-container${interactionMode === 'hand' ? ' hand-mode' : ''}`}
+      inert={Boolean(presenting)}
+      className={`playfield-container${presenting ? ' presenting' : ''}${interactionMode === 'hand' ? ' hand-mode' : ''}`}
       onMouseDown={interactionMode === 'hand' ? handleContainerMouseDown : undefined}
     >
       {/* Overlay for image backgrounds - above background, below everything else */}

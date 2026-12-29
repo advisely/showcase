@@ -14,5 +14,4 @@ See [REFACTOR.md](./REFACTOR.md) for what each part of the code has been through
 | KI-008 | Files | Low | Loading another file while a long export is still running gives the loaded presentation the name of the exported file | v2.5.0 review |
 | KI-009 | Files | Low | Media still being read when another presentation is opened are added to that one | v2.5.0 review |
 | KI-010 | Files | Low | A ZIP export that fails while it is built can leave the chosen file empty. The save dialog has to open first, or the browser refuses it | v2.5.0 review |
-| KI-011 | Toolbar | Medium | On a phone the Elements menu runs off the right edge, so its last entries cannot be reached | v2.5.0 browser check |
 | KI-012 | Groups | Low | Opening a group always lays its cards out again, so a place given to a card by hand inside an open group is lost once the group is closed | v2.5.0 review |

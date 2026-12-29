@@ -8,6 +8,8 @@ import MaximizedView from './components/MaximizedView';
 import Minimap from './components/Minimap';
 import LayoutCustomizationMenu from './components/LayoutCustomizationMenu';
 import BackgroundMenu from './components/BackgroundMenu';
+import ScenesPanel from './components/ScenesPanel';
+import PresentationMode from './components/PresentationMode';
 import Toast from './components/Toast';
 import useStore from './store/useStore';
 import './App.css';
@@ -17,6 +19,7 @@ function App() {
 
   const [ready, setReady] = useState(false);
   const started = useRef(false);
+  const isPresenting = useStore(state => Boolean(state.presenting));
 
   // Nothing can be changed before the saved work is on screen, so it cannot arrive on top of new work
   useEffect(() => {
@@ -39,16 +42,18 @@ function App() {
   return (
     <ErrorBoundary>
       <div className="app-container">
-        <Toolbar />
+        {!isPresenting && <Toolbar />}
 
         <div style={{ flex: 1, position: 'relative', overflow: 'visible' }}>
-          <VerticalToolbar />
+          {!isPresenting && <VerticalToolbar />}
           <Playfield />
         </div>
 
         <OrientationModal />
         <MaximizedView />
-        <Minimap />
+        {!isPresenting && <Minimap />}
+        <ScenesPanel />
+        {isPresenting && <PresentationMode />}
         <LayoutCustomizationMenu />
         <BackgroundMenu />
         <Toast />

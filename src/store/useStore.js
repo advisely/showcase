@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import debounce from 'lodash.debounce';
 import { forgetSavedVersion, loadPresentation, migrateFromLocalStorage, noteBeforeLeaving, savePresentation } from '../utils/storage';
 import { cardsInGroup } from '../utils/groups';
+import { cameraFor } from '../utils/camera';
 import { DEFAULT_BACKGROUND, DEFAULT_LAYOUT_SETTINGS, DEFAULT_NAME, parsePresentation, serializePresentation } from '../utils/presentation';
 
 /** A fresh object for each change that is not stored yet, or null. */
@@ -140,6 +141,13 @@ const useStore = create((set, get) => ({
   // Fullscreen presentation mode (hides UI elements for clean presentation)
   isFullscreenMode: false,
 
+  // Scenes: the views of the board a presentation goes through, in order
+  scenes: [], // { id, name, notes, area: { x, y, width, height } }, where x and y are the middle
+  currentSceneId: 0,
+  scenesPanelOpen: false,
+  canvasSize: { width: 1280, height: 720 }, // The canvas on screen, kept up to date by Playfield
+  presenting: null, // { index, overview, startedAt } while a presentation runs
+
   // Card animation settings
   cardAnimationSpeed: 1, // Speed multiplier (0.5 = slow, 1 = normal, 2 = fast)
 
@@ -232,6 +240,8 @@ const useStore = create((set, get) => ({
     currentCardId: 0,
     currentTextFieldId: 0,
     currentGroupId: 0,
+    scenes: [],
+    currentSceneId: 0,
     background: DEFAULT_BACKGROUND,
     zoomLevel: 1,
     panX: 0,
@@ -262,6 +272,56 @@ const useStore = create((set, get) => ({
     storagePaused: false,
   });
   },
+
+  setScenesPanelOpen: (isOpen) => set({ scenesPanelOpen: isOpen }),
+
+  setCanvasSize: (canvasSize) => set({ canvasSize }),
+
+  addScene: (area) => set((state) => ({
+    scenes: [...state.scenes, { id: `scene-${state.currentSceneId}`, name: `Scene ${state.scenes.length + 1}`, notes: '', area }],
+    currentSceneId: state.currentSceneId + 1,
+  })),
+
+  updateScene: (sceneId, updates) => set((state) => ({
+    scenes: state.scenes.map(scene => (scene.id === sceneId ? { ...scene, ...updates } : scene)),
+  })),
+
+  deleteScene: (sceneId) => set((state) => ({ scenes: state.scenes.filter(scene => scene.id !== sceneId) })),
+
+  // Moves a scene by a number of places: -1 is one earlier
+  moveScene: (sceneId, by) => set((state) => {
+    const from = state.scenes.findIndex(scene => scene.id === sceneId);
+    const to = from + by;
+    if (from === -1 || !(to in state.scenes)) return state;
+    const scenes = [...state.scenes];
+    scenes.splice(to, 0, ...scenes.splice(from, 1));
+    return { scenes };
+  }),
+
+  // Brings a scene into view for editing, within the zoom the canvas allows
+  goToScene: (sceneId) => set((state) => {
+    const scene = state.scenes.find(s => s.id === sceneId);
+    return scene ? cameraFor(scene.area, state.canvasSize, { min: 0.5, max: 3 }) : state;
+  }),
+
+  // The canvas keeps its own zoom and position, so it is as it was when the presentation ends
+  startPresenting: (index = 0) => set((state) => (index in state.scenes ? {
+    presenting: { index, overview: false, startedAt: Date.now() },
+    scenesPanelOpen: false,
+    maximizedCard: null,
+    editingTextField: null,
+    selectedGroupId: null,
+  } : state)),
+
+  showScene: (index) => set((state) => (state.presenting ? {
+    presenting: { ...state.presenting, overview: false, index: Math.max(0, Math.min(state.scenes.length - 1, index)) },
+  } : state)),
+
+  toggleOverview: () => set((state) => (state.presenting ? {
+    presenting: { ...state.presenting, overview: !state.presenting.overview },
+  } : state)),
+
+  stopPresenting: () => set({ presenting: null, maximizedCard: null }),
 
   setInteractionMode: (mode) => set({ interactionMode: mode }),
 

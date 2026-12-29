@@ -354,6 +354,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
           {cardCount}
         </span>
         <button
+          className="editing-only"
           onClick={handleToggleCollapse}
           style={{
             background: 'rgba(255,255,255,0.2)',
@@ -479,6 +480,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
           {/* Actions */}
           <div style={{ display: 'flex', gap: 4 }}>
             <motion.button
+              className="editing-only"
               onClick={handleToggleExpand}
               title={isExpanded ? "Show thumbnails" : "Expand cards"}
               style={headerButtonStyle}
@@ -488,6 +490,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
               {isExpanded ? '⊟' : '⊞'}
             </motion.button>
             <button
+              className="editing-only"
               onClick={handleOpenSettings}
               title="Settings"
               style={headerButtonStyle}
@@ -495,6 +498,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
               ⚙️
             </button>
             <button
+              className="editing-only"
               onClick={handleToggleCollapse}
               title="Collapse"
               style={headerButtonStyle}
@@ -502,6 +506,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
               −
             </button>
             <button
+              className="editing-only"
               onClick={handleHide}
               title="Hide from canvas"
               style={headerButtonStyle}
@@ -575,6 +580,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
         {isExpanded && cardCount > 0 && (
           <motion.div
             key="expanded-hint"
+            className="editing-only"
             variants={getExpandedHintVariants(groupSettings?.animationSpeed || 1)}
             initial="hidden"
             animate="visible"
@@ -631,6 +637,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
       {/* Total Duration Display - hidden in fullscreen mode */}
       {!isFullscreenMode && cardCount > 0 && (
         <div
+          className="editing-only"
           style={{
             position: 'absolute',
             bottom: 4,
@@ -654,6 +661,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
 
       {/* Resize handle */}
       <div
+        className="editing-only"
         onMouseDown={handleResizeStart}
         style={{
           position: 'absolute',

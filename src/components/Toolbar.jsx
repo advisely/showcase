@@ -26,6 +26,7 @@ const Toolbar = () => {
   const [isElementsMenuOpen, setIsElementsMenuOpen] = useState(false);
   const [isExpressionMenuOpen, setIsExpressionMenuOpen] = useState(false);
   const isFullscreen = useStore(state => state.isFullscreenMode);
+  const setScenesPanelOpen = useStore(state => state.setScenesPanelOpen);
   const setIsFullscreen = useStore(state => state.setFullscreenMode);
   const [editingName, setEditingName] = useState('');
 
@@ -350,6 +351,15 @@ const Toolbar = () => {
               whileTap={{ scale: 0.95 }}
             >
               <span>📎</span> Add Media
+            </motion.button>
+            <motion.button
+              className="btn btn-secondary"
+              onClick={() => setScenesPanelOpen(!useStore.getState().scenesPanelOpen)}
+              title="Scenes and presenting"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              <span>🎬</span> Present
             </motion.button>
             <input
               ref={fileInputRef}

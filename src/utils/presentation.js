@@ -21,6 +21,8 @@ const CARD = ['id', 'orientation', 'position', 'size', 'mediaType', 'mediaSrc', 
 const TEXT = ['id', 'text', 'position', 'font', 'fontSize', 'color', 'timestamp'];
 const GROUP = ['id', 'name', 'order', 'position', 'size', 'style', 'innerLayout', 'collapsed', 'expanded', 'hidden', 'cardOrder', 'timestamp'];
 
+const SCENE = ['id', 'name', 'notes', 'area'];
+
 const pick = (source, keys) => Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]));
 
 /** Everything worth keeping from the store, as plain data. */
@@ -31,6 +33,7 @@ export const serializePresentation = (state) => ({
   cards: state.cards.map((card) => pick(card, CARD)),
   textFields: state.textFields.map((text) => pick(text, TEXT)),
   groups: state.groups.map((group) => pick(group, GROUP)),
+  scenes: state.scenes.map((scene) => pick(scene, SCENE)),
 });
 
 // ---- reading: a file may be old, hand-edited or hostile, so nothing in it is trusted ----
@@ -162,6 +165,14 @@ function readBackground(raw) {
  * Turns saved data into store state, or throws before anything was changed.
  * @returns {{ state: object, missingMedia: number }} missingMedia counts the cards whose picture or video is gone
  */
+/** The area is a part of the board; its x and y are the middle. */
+const readScene = (raw, index) => ({
+  id: raw.id,
+  name: text(raw.name, '').trim() || `Scene ${index + 1}`,
+  notes: text(raw.notes, '', 20_000),
+  area: { ...point(raw.area), ...box(raw.area, { width: 1280, height: 720 }) },
+});
+
 export function parsePresentation(raw, { groupSettings: defaults }) {
   if (!isObject(raw) || !Array.isArray(raw.cards)) throw new Error('This is not a Showcase presentation.');
 
@@ -169,6 +180,7 @@ export function parsePresentation(raw, { groupSettings: defaults }) {
   const rawGroups = withUniqueIds(list(raw.groups), 'group');
   const rawCards = withUniqueIds(list(raw.cards), 'card');
   const rawTexts = withUniqueIds(list(raw.textFields), 'text');
+  const rawScenes = withUniqueIds(list(raw.scenes), 'scene');
   const cards = rawCards.items.map((card) => readCard(card, rawGroups.newIdOf));
   const membersOf = new Map(rawGroups.items.map((group) => [group.id, []]));
   for (const card of cards) membersOf.get(card.groupId)?.push(card.id);
@@ -192,6 +204,8 @@ export function parsePresentation(raw, { groupSettings: defaults }) {
       cards,
       textFields: rawTexts.items.map(readText),
       groups: rawGroups.items.map((group, index) => readGroup(group, index, membersOf.get(group.id), rawCards.newIdOf, groupSettings)),
+      scenes: rawScenes.items.map(readScene),
+      currentSceneId: rawScenes.next,
       currentCardId: rawCards.next,
       currentTextFieldId: rawTexts.next,
       currentGroupId: rawGroups.next,

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { motion } from 'framer-motion';
 import useStore from '../store/useStore';
+import { TEXT_WIDTH } from '../utils/camera';
 
 const TextField = ({ textField, zIndex }) => {
   const [isEditing, setIsEditing] = useState(false);
@@ -89,6 +90,8 @@ const TextField = ({ textField, zIndex }) => {
     cursor: interactionMode === 'cursor' ? (isDragging ? 'grabbing' : 'move') : 'default',
     padding: '8px 12px',
     minWidth: '100px',
+    width: 'max-content',
+    maxWidth: TEXT_WIDTH + 'px',
     userSelect: isEditing ? 'text' : 'none',
     transition: isDragging ? 'none' : 'left 0.2s, top 0.2s',
     pointerEvents: interactionMode === 'hand' ? 'none' : 'auto'

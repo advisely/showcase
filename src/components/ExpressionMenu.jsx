@@ -93,19 +93,6 @@ const ExpressionMenu = ({ isOpen, onClose, editingTextField = null }) => {
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -10 }}
         transition={{ duration: 0.2 }}
-        style={{
-          position: 'absolute',
-          top: 'calc(100% + 8px)',
-          left: 0,
-          background: '#2a2a2a',
-          border: '1px solid #444',
-          borderRadius: '12px',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
-          zIndex: 1000,
-          padding: '16px',
-          minWidth: '400px',
-          maxWidth: '500px'
-        }}
         onClick={(e) => e.stopPropagation()}
       >
         <h3 style={{ margin: '0 0 16px 0', color: '#e0e0e0', fontSize: '16px' }}>

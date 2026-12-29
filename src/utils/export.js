@@ -139,7 +139,7 @@ const unpacker = (zip, limit) => {
 };
 
 const checkCount = (data) => {
-  for (const key of ['cards', 'textFields', 'groups']) {
+  for (const key of ['cards', 'textFields', 'groups', 'scenes']) {
     if (data?.[key]?.length > MAX_ITEMS) throw new Error('The presentation holds more than this app can show.');
   }
 };

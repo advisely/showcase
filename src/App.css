@@ -24,6 +24,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   border-bottom: 2px solid #333;
   box-shadow: 0 2px 8px rgba(0,0,0,0.3);
   z-index: 100;
@@ -96,6 +97,7 @@ body {
 }
 
 .last-saved {
+  white-space: nowrap;
   font-size: 0.85rem;
   color: #888;
 }
@@ -1359,4 +1361,89 @@ body {
   background: rgba(0, 0, 0, 0.7);
   backdrop-filter: blur(4px);
   z-index: 1000;
+}
+
+/* ========== PRESENTING ========== */
+.presenting .playfield {
+  transition: transform 0.9s cubic-bezier(0.45, 0, 0.2, 1);
+}
+
+.presenting .editing-only,
+.presenting .card-delete,
+.presenting .resize-handle {
+  display: none !important;
+}
+
+.presentation-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+}
+
+.presentation-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100vw - 16px);
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: rgba(20, 20, 20, 0.9);
+  color: white;
+  transition: opacity 0.3s;
+}
+
+.presentation-bar.idle:not(:hover, :focus-within) {
+  opacity: 0;
+}
+
+.presentation-bar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.presentation-bar button:focus-visible {
+  outline: 2px solid white;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .presenting .playfield,
+  .presentation-bar {
+    transition: none;
+  }
+}
+
+/* ========== TOOLBAR MENUS ON SMALL SCREENS ========== */
+/* Placed across the screen, under the button's row: next to the button they would run off the edge */
+@media (max-width: 1024px) {
+  .elements-submenu,
+  .expression-menu {
+    position: fixed;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    width: fit-content;
+    min-width: 0;
+    max-width: min(500px, calc(100vw - 16px));
+    margin: 8px auto 0;
+  }
+
+  .elements-submenu .btn-group {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
 }
