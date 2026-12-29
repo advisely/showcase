@@ -1,6 +1,52 @@
 import { create } from 'zustand';
 import debounce from 'lodash.debounce';
-import { savePresentation, loadPresentation } from '../utils/storage';
+import { noteBeforeLeaving, savePresentation, loadPresentation } from '../utils/storage';
+import { DEFAULT_BACKGROUND, DEFAULT_LAYOUT_SETTINGS, DEFAULT_NAME, parsePresentation, serializePresentation } from '../utils/presentation';
+
+/**
+ * Writes the board to browser storage. A name means the user asked for it; without one it is an autosave.
+ * Urgent means the page may be about to close.
+ * @returns {Promise<boolean>} true only when it was written
+ */
+const persist = async (fileName = null, urgent = false) => {
+  const { getState: get, setState: set } = useStore;
+  const manual = fileName !== null;
+  if (get().storagePaused || (!manual && !get().autoSaveEnabled)) return false;
+  if (manual) set({ isSaving: true, storageError: null }); // Autosaves stay silent, to prevent flicker
+  try {
+    const data = serializePresentation(get());
+    if (urgent) noteBeforeLeaving(data);
+    await savePresentation('current', data);
+    set({ lastSaved: Date.now(), lastSavedFileName: fileName ?? 'Auto Save', storageError: null });
+    return true;
+  } catch (error) {
+    set({ storageError: error.message });
+    return false;
+  } finally {
+    if (manual) set({ isSaving: false });
+  }
+};
+
+let leaving = false;
+// The first change is written at once and the ones that follow when they settle, so little is ever waiting
+const autoSave = debounce(() => persist(null, leaving), 1000, { leading: true });
+
+/** saveToStorage() saves soon, once changes settle. saveToStorage('name') saves now, whatever is waiting. */
+const saveToStorage = Object.assign((fileName = null) => {
+  if (fileName === null) return autoSave();
+  autoSave.cancel();
+  return persist(fileName);
+}, {
+  /** Writes a waiting autosave at once, in a way that survives the page closing. */
+  flush: () => {
+    leaving = true;
+    try {
+      return autoSave.flush();
+    } finally {
+      leaving = false;
+    }
+  },
+});
 
 const useStore = create((set, get) => ({
   // State
@@ -9,25 +55,13 @@ const useStore = create((set, get) => ({
   currentCardId: 0,
   currentTextFieldId: 0,
   editingTextField: null,
-  videoFiles: {}, // Using Object instead of Map for JSON serialization compatibility
-  background: {
-    color: '#2c3e50',
-    image: null,
-    mode: 'color', // 'color', 'gradient', 'image'
-    gradientColor: '#34495e',
-    gradientAngle: 135,
-    opacity: 0.3, // Overlay opacity for images
-    blur: 0 // Blur amount in pixels (0-20)
-  },
+  background: DEFAULT_BACKGROUND,
   zoomLevel: 1,
   panX: 0,
   panY: 0,
   interactionMode: 'cursor', // 'cursor' or 'hand'
   activeLayout: null, // 'circle', 'line', 'curve', 'grid', 'snake', or null
-  layoutSettings: {
-    strokeWidth: 4,
-    color: 'rgba(0, 255, 255, 0.8)'
-  },
+  layoutSettings: DEFAULT_LAYOUT_SETTINGS,
   layoutMenuOpen: false,
   layoutMenuPosition: { x: 0, y: 0 },
   selectedOrientation: null,
@@ -40,7 +74,8 @@ const useStore = create((set, get) => ({
   lastSaved: null,
   lastSavedFileName: null, // Track the name of the last saved file
   storageError: null,
-  projectName: 'Untitled Presentation', // Default project name
+  storagePaused: true, // Nothing is written before the saved work was read, or when it could not be read
+  projectName: DEFAULT_NAME,
   autoSaveEnabled: true, // Toggle for auto-save functionality
   notification: null, // { message, type: 'info' | 'success' | 'warning', id }
   notificationTimeoutId: null, // Track timeout to prevent race conditions
@@ -133,16 +168,12 @@ const useStore = create((set, get) => ({
   })),
 
   deleteCard: (cardId) => set((state) => {
-    // Clean up video file reference
-    const { [cardId]: removed, ...newVideoFiles } = state.videoFiles;
-
     // Find the card's group to clean up cardOrder
     const card = state.cards.find(c => c.id === cardId);
     const groupId = card?.groupId;
 
     return {
       cards: state.cards.filter(c => c.id !== cardId),
-      videoFiles: newVideoFiles,
       // Remove from group's cardOrder if card was in a group
       groups: groupId
         ? state.groups.map(g =>
@@ -200,28 +231,31 @@ const useStore = create((set, get) => ({
     currentCardId: 0,
     currentTextFieldId: 0,
     currentGroupId: 0,
-    videoFiles: {},
-    background: {
-      color: '#2c3e50',
-      image: null,
-      mode: 'color',
-      gradientColor: '#34495e',
-      gradientAngle: 135,
-      opacity: 0.3,
-      blur: 0
-    },
+    background: DEFAULT_BACKGROUND,
     zoomLevel: 1,
     panX: 0,
     panY: 0,
     activeLayout: null,
     maximizedCard: null,
-    projectName: 'Untitled Presentation',
+    projectName: DEFAULT_NAME,
     lastSaved: null,
     lastSavedFileName: null,
     storageError: null,
+    storagePaused: false,
     editingTextField: null,
     selectedGroupId: null,
     editingGroupId: null,
+  }),
+
+  // Replaces the whole board in one step with state from parsePresentation
+  applyPresentation: (state) => set({
+    ...state,
+    maximizedCard: null,
+    editingTextField: null,
+    selectedGroupId: null,
+    editingGroupId: null,
+    storageError: null,
+    storagePaused: false,
   }),
 
   setInteractionMode: (mode) => set({ interactionMode: mode }),
@@ -247,10 +281,6 @@ const useStore = create((set, get) => ({
   setModalOpen: (isOpen) => set({ isModalOpen: isOpen }),
 
   setMaximizedCard: (cardId) => set({ maximizedCard: cardId }),
-
-  setVideoFile: (cardId, file) => set((state) => ({
-    videoFiles: { ...state.videoFiles, [cardId]: file }
-  })),
 
   setProjectName: (name) => set({ projectName: name }),
 
@@ -903,7 +933,6 @@ const useStore = create((set, get) => ({
       case 'snake': {
         // SEMI-INFINITE: Extends horizontally but has vertical variation
         // Need to check if wave amplitude causes overlap
-        const cardSpacing = 350; // Horizontal spacing
         const amplitude = layoutType === 'curve' ? 200 : 150; // Vertical wave amplitude
 
         // Calculate if cards would overlap considering both dimensions
@@ -994,8 +1023,6 @@ const useStore = create((set, get) => ({
     const wasResized = optimalSize.width < 300 || optimalSize.height < 200;
 
     // SEMI-INFINITE: Extend horizontally, sine wave follows
-    const totalWidth = padding + (state.cards.length * cardSpacing);
-
     const updatedCards = state.cards.map((card, index) => {
       const x = padding + (index * cardSpacing);
       // Sine wave - 2 complete waves across all cards
@@ -1087,8 +1114,6 @@ const useStore = create((set, get) => ({
     const wasResized = optimalSize.width < 300 || optimalSize.height < 200;
 
     // INFINITE: Extend horizontally as needed
-    const totalWidth = padding + (state.cards.length * cardSpacing);
-
     const updatedCards = state.cards.map((card, index) => {
       const x = padding + (index * cardSpacing);
       const y = height / 2 - optimalSize.height / 2;
@@ -1135,8 +1160,6 @@ const useStore = create((set, get) => ({
     const wasResized = optimalSize.width < 300 || optimalSize.height < 200;
 
     // INFINITE: Extend horizontally with continuous snake pattern
-    const totalWidth = padding + (state.cards.length * cardSpacing);
-
     const updatedCards = state.cards.map((card, index) => {
       const x = padding + (index * cardSpacing);
 
@@ -1171,203 +1194,30 @@ const useStore = create((set, get) => ({
   setAutoSaveEnabled: (enabled) => set({ autoSaveEnabled: enabled }),
 
   // Save/Load functionality
-  // Uses debounce to prevent excessive saves; silent mode prevents UI flickering during drag
-  saveToStorage: debounce(async (customFileName = null, options = {}) => {
-    const state = get();
-    const isAutoSave = !customFileName && !options.force;
-
-    // Skip auto-save if disabled
-    if (isAutoSave && !state.autoSaveEnabled) {
-      return;
-    }
-
-    // Only show saving indicator for explicit saves (not auto-saves) to prevent flickering
-    if (!isAutoSave) {
-      set({ isSaving: true, storageError: null });
-    }
-
-    try {
-      const data = {
-        // Project metadata
-        version: '2.1',
-        projectName: state.projectName,
-        timestamp: Date.now(),
-
-        // Canvas settings
-        background: state.background,
-        zoomLevel: state.zoomLevel,
-        panX: state.panX,
-        panY: state.panY,
-
-        // Layout settings
-        activeLayout: state.activeLayout,
-        layoutSettings: state.layoutSettings,
-
-        // Animation & appearance settings
-        cardAnimationSpeed: state.cardAnimationSpeed,
-        cardBackdropOpacity: state.cardBackdropOpacity,
-        groupSettings: state.groupSettings,
-
-        // Content
-        cards: state.cards.map(card => ({
-          ...card,
-          // Don't save video files to storage, only metadata
-          mediaSrc: card.mediaType === 'video' ? null : card.mediaSrc
-        })),
-        textFields: state.textFields,
-        groups: state.groups,
-      };
-
-      await savePresentation('current', data);
-
-      // Update last saved time (silently for auto-saves)
-      if (isAutoSave) {
-        set({
-          lastSaved: Date.now(),
-          lastSavedFileName: 'Auto Save',
-          storageError: null
-        });
-      } else {
-        set({
-          isSaving: false,
-          lastSaved: Date.now(),
-          lastSavedFileName: customFileName || 'Manual Save',
-          storageError: null
-        });
-      }
-    } catch (error) {
-      console.error('Save failed:', error);
-      set({
-        isSaving: false,
-        storageError: error.message
-      });
-    }
-  }, 1000), // Debounce for 1 second
+  saveToStorage,
 
   loadFromStorage: async () => {
     try {
       const data = await loadPresentation('current');
-
-      if (data) {
-        // Calculate max IDs from existing items to prevent ID collisions after deletions
-        const maxCardId = data.cards?.length > 0
-          ? Math.max(...data.cards.map(c => parseInt(c.id.replace('card-', ''), 10) || 0)) + 1
-          : 0;
-        const maxTextFieldId = data.textFields?.length > 0
-          ? Math.max(...data.textFields.map(t => parseInt(t.id.replace('text-', ''), 10) || 0)) + 1
-          : 0;
-        const maxGroupId = data.groups?.length > 0
-          ? Math.max(...data.groups.map(g => parseInt(g.id.replace('group-', ''), 10) || 0)) + 1
-          : 0;
-
-        // Rearrange cards for any expanded groups to ensure they fit inside
-        let cards = data.cards || [];
-        const groups = data.groups || [];
-
-        groups.forEach(group => {
-          if (group.expanded) {
-            // Get cards sorted by cardOrder for proper positioning
-            const cardOrder = group.cardOrder || [];
-            const groupCards = cards
-              .filter(c => c.groupId === group.id)
-              .sort((a, b) => {
-                const indexA = cardOrder.indexOf(a.id);
-                const indexB = cardOrder.indexOf(b.id);
-                const orderA = indexA === -1 ? 999999 : indexA;
-                const orderB = indexB === -1 ? 999999 : indexB;
-                return orderA - orderB;
-              });
-
-            if (groupCards.length > 0) {
-              const padding = 20;
-              const headerHeight = group.style?.showHeader ? 50 : 10;
-              const spacing = 20;
-              const availableWidth = group.size.width - padding * 2;
-              const cardCount = groupCards.length;
-              const cols = Math.ceil(Math.sqrt(cardCount));
-              const cardWidth = Math.min(250, (availableWidth - (cols - 1) * spacing) / cols);
-              const cardHeight = cardWidth * 0.67;
-
-              cards = cards.map(card => {
-                if (card.groupId !== group.id) return card;
-                const cardIndex = groupCards.findIndex(c => c.id === card.id);
-                const col = cardIndex % cols;
-                const row = Math.floor(cardIndex / cols);
-                return {
-                  ...card,
-                  position: {
-                    x: group.position.x + padding + col * (cardWidth + spacing),
-                    y: group.position.y + headerHeight + padding + row * (cardHeight + spacing)
-                  },
-                  size: { width: cardWidth, height: cardHeight }
-                };
-              });
-            }
-          }
-        });
-
-        // Merge saved groupSettings with defaults (so new settings are available after update)
-        const defaultGroupSettings = get().groupSettings;
-        const savedGroupSettings = data.groupSettings || {};
-
-        set({
-          // Project metadata
-          projectName: data.projectName || '',
-
-          // Canvas settings
-          background: data.background || { color: '#2c3e50', image: null },
-          zoomLevel: data.zoomLevel || 1,
-          panX: data.panX || 0,
-          panY: data.panY || 0,
-
-          // Layout settings
-          activeLayout: data.activeLayout || null,
-          layoutSettings: data.layoutSettings || { strokeWidth: 4, color: 'rgba(0, 255, 255, 0.8)' },
-
-          // Animation & appearance settings
-          cardAnimationSpeed: data.cardAnimationSpeed ?? 1,
-          cardBackdropOpacity: data.cardBackdropOpacity ?? 0.7,
-          groupSettings: { ...defaultGroupSettings, ...savedGroupSettings },
-
-          // Content
-          cards,
-          textFields: data.textFields || [],
-          groups,
-
-          // ID counters
-          currentCardId: maxCardId,
-          currentTextFieldId: maxTextFieldId,
-          currentGroupId: maxGroupId,
-        });
-
-        return true;
+      if (!data) {
+        set({ storagePaused: false });
+        return false;
       }
+      const { state, missingMedia } = parsePresentation(data, get());
+      get().applyPresentation(state);
+      if (missingMedia > 0) {
+        get().setNotification({
+          message: `${missingMedia} card${missingMedia === 1 ? ' has' : 's have'} no media: earlier versions did not save videos. Please add ${missingMedia === 1 ? 'it' : 'them'} again.`,
+          type: 'warning'
+        });
+      }
+      return true;
     } catch (error) {
       console.error('Load failed:', error);
-      set({ storageError: error.message });
+      set({ storagePaused: true, storageError: `Your saved work could not be opened, so saving is paused to protect it. Reload to try again. (${error.message})` });
+      return false;
     }
-
-    return false;
-  },
-
-  clearAll: () => set({
-    cards: [],
-    textFields: [],
-    groups: [],
-    currentCardId: 0,
-    currentTextFieldId: 0,
-    currentGroupId: 0,
-    videoFiles: {},
-    background: { color: '#2c3e50', image: null },
-    zoomLevel: 1,
-    panX: 0,
-    panY: 0,
-    maximizedCard: null,
-    selectedGroupId: null,
-    lastSaved: null,
-    lastSavedFileName: null,
-    storageError: null
-  })
+  }
 }));
 
 export default useStore;

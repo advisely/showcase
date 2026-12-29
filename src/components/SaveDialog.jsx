@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import useStore from '../store/useStore';
 
 const SaveDialog = ({ isOpen, onClose, onSave, currentName, title = 'Save Presentation' }) => {
   const [name, setName] = useState(currentName || 'Untitled Presentation');

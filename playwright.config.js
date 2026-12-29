@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: 'test/e2e',
   timeout: 30_000,
   fullyParallel: true,
-  workers: 3,
+  workers: '50%',
   forbidOnly: true,
   reporter: [['list']],
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },

@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import useStore from '../store/useStore';
-import { exportToJSON, exportToZip, exportToJSONNative, exportToZipNative, importFromFile } from '../utils/export';
+import { canPickFile, exportToJSON, exportToZip, readPresentationFile } from '../utils/export';
 import SaveDialog from './SaveDialog';
 import FileMenu from './FileMenu';
 import SettingsMenu from './SettingsMenu';
@@ -12,12 +12,9 @@ import ExpressionMenu from './ExpressionMenu';
 const Toolbar = () => {
   const fileInputRef = useRef(null);
   const loadInputRef = useRef(null);
-  const bgColorPickerRef = useRef(null);
-  const bgImageInputRef = useRef(null);
   const fileButtonRef = useRef(null);
   const settingsButtonRef = useRef(null);
   const elementsButtonRef = useRef(null);
-  const expressionButtonRef = useRef(null);
   const nameInputRef = useRef(null);
 
   const [isFileMenuOpen, setIsFileMenuOpen] = useState(false);
@@ -35,8 +32,6 @@ const Toolbar = () => {
   const editingTextField = useStore(state => state.editingTextField);
   const setEditingTextField = useStore(state => state.setEditingTextField);
   const setPendingFiles = useStore(state => state.setPendingFiles);
-  const setBackground = useStore(state => state.setBackground);
-  const background = useStore(state => state.background);
   const arrangeInCircle = useStore(state => state.arrangeInCircle);
   const arrangeInCurve = useStore(state => state.arrangeInCurve);
   const arrangeInGrid = useStore(state => state.arrangeInGrid);
@@ -49,11 +44,12 @@ const Toolbar = () => {
   const cards = useStore(state => state.cards);
   const textFields = useStore(state => state.textFields);
   const groups = useStore(state => state.groups);
-  const videoFiles = useStore(state => state.videoFiles);
   const isSaving = useStore(state => state.isSaving);
   const lastSaved = useStore(state => state.lastSaved);
   const lastSavedFileName = useStore(state => state.lastSavedFileName);
   const storageError = useStore(state => state.storageError);
+  const storagePaused = useStore(state => state.storagePaused);
+  const applyPresentation = useStore(state => state.applyPresentation);
   const projectName = useStore(state => state.projectName);
   const setProjectName = useStore(state => state.setProjectName);
   const setBackgroundMenuOpen = useStore(state => state.setBackgroundMenuOpen);
@@ -67,37 +63,6 @@ const Toolbar = () => {
       setModalOpen(true);
     }
     e.target.value = ''; // Reset input
-  };
-
-  // Handle background color change
-  const handleBgColorChange = (e) => {
-    setBackground({ ...background, color: e.target.value, mode: 'color' });
-    saveToStorage();
-  };
-
-  // Handle background image upload
-  const handleBgImageChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setBackground({
-        ...background,
-        image: event.target.result,
-        mode: 'image',
-        opacity: background.opacity ?? 0.3 // Ensure opacity is set
-      });
-      saveToStorage();
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  // Clear background
-  const handleClearBg = () => {
-    setBackground({ color: '#2c3e50', image: null, mode: 'color' });
-    saveToStorage();
   };
 
   // Layout handlers
@@ -118,61 +83,67 @@ const Toolbar = () => {
     setIsFileMenuOpen(!isFileMenuOpen);
   };
 
+  const hasContent = () => cards.length > 0 || textFields.length > 0 || groups.length > 0;
+
   const handleNew = () => {
-    // Confirm before clearing
-    if (cards.length > 0 || textFields.length > 0 || groups.length > 0) {
-      if (window.confirm('Start a new presentation? All unsaved changes will be lost.')) {
-        newPresentation();
-        saveToStorage();
-        setNotification({ message: 'New presentation created', type: 'success' });
-      }
-    } else {
-      newPresentation();
-      setNotification({ message: 'New presentation created', type: 'success' });
-    }
+    // While saving is paused, starting afresh replaces the saved work that could not be opened
+    const question = storagePaused
+      ? 'Your saved work could not be opened. Start a new presentation and replace it for good?'
+      : 'Start a new presentation? All unsaved changes will be lost.';
+    if ((storagePaused || hasContent()) && !window.confirm(question)) return;
+    newPresentation();
+    saveToStorage();
+    setNotification({ message: 'New presentation created', type: 'success' });
   };
 
   const handleLoad = () => {
     loadInputRef.current?.click();
   };
 
-  const handleQuickSave = () => {
-    // Save with default timestamp-based name
-    const fileName = `showcase_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`;
-    saveToStorage(fileName);
-    exportToJSON(cards, background, null);
-  };
-
-  const handleSaveAs = async () => {
-    // Use native file picker (shows Windows Save As dialog)
-    const savedName = await exportToJSONNative(cards, background, textFields, groups, projectName);
-    if (savedName) {
-      setProjectName(savedName);
-      saveToStorage(savedName);
-      setNotification({ message: `Saved as "${savedName}.json"`, type: 'success' });
+  const handleFileChosen = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // So that choosing the same file again works
+    if (!file) return;
+    try {
+      const { state, missingMedia } = await readPresentationFile(file);
+      if (hasContent() && !window.confirm(`Replace the current presentation with "${state.projectName}"?`)) return;
+      applyPresentation(state);
+      saveToStorage();
+      setNotification(missingMedia > 0
+        ? { message: `Presentation loaded, but the media of ${missingMedia} card${missingMedia === 1 ? ' is' : 's are'} missing from the file`, type: 'warning' }
+        : { message: 'Presentation loaded', type: 'success' });
+    } catch (error) {
+      window.alert(`"${file.name}" could not be opened. Your current presentation is unchanged.\n\n${error.message}`);
     }
   };
 
-  const handleExport = async () => {
-    // Use native file picker for ZIP export
-    const savedName = await exportToZipNative(cards, background, videoFiles, textFields, groups, projectName);
-    if (savedName) {
-      setProjectName(savedName);
-      saveToStorage(savedName);
-      setNotification({ message: `Exported as "${savedName}.zip"`, type: 'success' });
+  // Saves to a file and to the browser. The project takes the name the user gave the file.
+  const saveToFile = async (mode, options) => {
+    try {
+      const savedName = await (mode === 'json' ? exportToJSON : exportToZip)(options);
+      if (!savedName) return; // Cancelled
+      if (options.pick || options.name) setProjectName(savedName);
+      const stored = await saveToStorage(savedName);
+      setNotification(stored
+        ? { message: `Saved as "${savedName}.${mode}"`, type: 'success' }
+        : { message: `Saved as "${savedName}.${mode}", but not in this browser. Keep the file.`, type: 'warning' });
+    } catch (error) {
+      console.error('Saving to a file failed:', error);
+      window.alert(`The file could not be saved.\n\n${error.message}`);
     }
   };
 
-  const handleSaveConfirm = (name) => {
-    setProjectName(name);
-    saveToStorage(name);
-
-    if (saveDialogMode === 'json') {
-      exportToJSON(cards, background, name);
-    } else {
-      exportToZip(cards, background, videoFiles, name);
-    }
+  // Lets the user choose a name: in the system's own dialog where there is one, otherwise in ours
+  const saveWithName = (mode) => {
+    if (canPickFile()) return saveToFile(mode, { name: projectName, pick: true });
+    setSaveDialogMode(mode);
+    setIsSaveDialogOpen(true);
   };
+
+  const handleQuickSave = () => saveToFile('json', {});
+  const handleSaveAs = () => saveWithName('json');
+  const handleExport = () => saveWithName('zip');
+  const handleSaveConfirm = (name) => saveToFile(saveDialogMode, { name });
 
   // Settings handlers
   const handleSettingsButtonClick = () => {
@@ -257,7 +228,7 @@ const Toolbar = () => {
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [cards, textFields, groups, projectName]);
+  }); // Every render, so that a shortcut never works on an old board
 
   // Initialize editing name when project name changes
   useEffect(() => {
@@ -491,7 +462,6 @@ const Toolbar = () => {
 
             <div style={{ position: 'relative' }}>
               <motion.button
-                ref={expressionButtonRef}
                 className="btn btn-secondary"
                 onClick={() => setIsExpressionMenuOpen(!isExpressionMenuOpen)}
                 title="Add Text"
@@ -503,7 +473,6 @@ const Toolbar = () => {
 
               <ExpressionMenu
                 isOpen={isExpressionMenuOpen}
-                buttonRef={expressionButtonRef}
                 onClose={() => {
                   setIsExpressionMenuOpen(false);
                   setEditingTextField(null);
@@ -572,7 +541,7 @@ const Toolbar = () => {
               type="file"
               accept=".json,.zip"
               style={{ display: 'none' }}
-              onChange={(e) => importFromFile(e.target.files[0])}
+              onChange={handleFileChosen}
             />
           </div>
         </>

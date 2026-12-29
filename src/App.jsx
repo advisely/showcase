@@ -28,6 +28,15 @@ function App() {
     initializeApp();
   }, [loadFromStorage]);
 
+  // A change made in the last second is still waiting to be saved: write it before the page can go away
+  useEffect(() => {
+    const saveBeforeLeaving = () => {
+      if (document.visibilityState === 'hidden') useStore.getState().saveToStorage.flush();
+    };
+    document.addEventListener('visibilitychange', saveBeforeLeaving);
+    return () => document.removeEventListener('visibilitychange', saveBeforeLeaving);
+  }, []);
+
   return (
     <ErrorBoundary>
       <div className="app-container">

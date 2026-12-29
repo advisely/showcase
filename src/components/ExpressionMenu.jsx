@@ -24,7 +24,7 @@ const COLOR_PRESETS = [
   '#ff6b6b', '#4ecdc4', '#45b7d1', '#f7b731', '#5f27cd'
 ];
 
-const ExpressionMenu = ({ isOpen, buttonRef, onClose, editingTextField = null }) => {
+const ExpressionMenu = ({ isOpen, onClose, editingTextField = null }) => {
   const [selectedFont, setSelectedFont] = useState(FONT_OPTIONS[0]);
   const [selectedSize, setSelectedSize] = useState(32);
   const [textColor, setTextColor] = useState('#ffffff');

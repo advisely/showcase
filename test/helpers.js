@@ -15,3 +15,14 @@ export const cards = (page) => page.locator('.card');
 export async function savedToStorage(page) {
   await page.locator('.last-saved').waitFor({ state: 'attached' });
 }
+
+/** The smallest thing a video card accepts: the tests check that it is kept, not that it plays. */
+export const video = (name) => ({ name, mimeType: 'video/webm', buffer: Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibQ==', 'base64') });
+
+/** Opens File and chooses an entry. */
+export async function fileMenu(page, entry) {
+  await page.getByTitle('File Menu').click();
+  await page.locator('.file-menu-item', { hasText: entry }).first().click();
+}
+
+export const loadFile = (page, file) => page.locator('input[type=file][accept=".json,.zip"]').setInputFiles(file);

@@ -2,6 +2,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import useStore from '../store/useStore';
 import { calculatePositionsForMultipleCards } from '../utils/position';
 
+/** Reads a file into a data URL. Rejects when it is not an image or a video, or cannot be read. */
+const readMedia = (file) => new Promise((resolve, reject) => {
+  const mediaType = file.type.split('/')[0];
+  if (!['image', 'video'].includes(mediaType)) {
+    reject(new Error('Not an image or a video'));
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => resolve({ mediaType, mediaSrc: reader.result });
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(file);
+});
+
 const OrientationModal = () => {
   const isModalOpen = useStore(state => state.isModalOpen);
   const pendingFiles = useStore(state => state.pendingFiles);
@@ -12,11 +25,10 @@ const OrientationModal = () => {
   const setModalOpen = useStore(state => state.setModalOpen);
   const setPendingFiles = useStore(state => state.setPendingFiles);
   const reserveCardIds = useStore(state => state.reserveCardIds);
-  const setVideoFile = useStore(state => state.setVideoFile);
   const saveToStorage = useStore(state => state.saveToStorage);
   const setNotification = useStore(state => state.setNotification);
 
-  const handleOrientationSelect = (orientation) => {
+  const handleOrientationSelect = async (orientation) => {
     if (pendingFiles.length === 0) {
       setModalOpen(false);
       return;
@@ -90,62 +102,33 @@ const OrientationModal = () => {
 
     console.log('[OrientationModal] Calculated positions:', positions);
 
-    // Process all pending files sequentially to ensure collision detection works
-    let processedCount = 0;
-
-    pendingFiles.forEach((file, index) => {
-      const isVideo = file.type.startsWith('video/');
-      const reader = new FileReader();
-
-      reader.onload = (e) => {
-        const cardData = {
-          id: reservedIds[index], // Use pre-reserved ID
-          orientation,
-          mediaType: isVideo ? 'video' : 'image',
-          mediaSrc: e.target.result,
-          videoFilename: isVideo ? file.name : null,
-          position: positions[index], // Use collision-free position
-          size: cardSize,
-          timestamp: Date.now()
-        };
-
-        console.log(`[OrientationModal] Adding card ${index}:`, {
-          id: cardData.id,
-          position: cardData.position,
-          size: cardData.size
-        });
-
-        // Add card directly to store without generating a new ID
-        useStore.setState((state) => ({
-          cards: [...state.cards, cardData]
-        }));
-
-        // Store video file reference
-        if (isVideo) {
-          setVideoFile(reservedIds[index], file);
-        }
-
-        // Increment counter and save only after all files are processed
-        processedCount++;
-        if (processedCount === pendingFiles.length) {
-          saveToStorage();
-
-          // Show notification if density shrinking was applied
-          if (densityScale < 1.0) {
-            setNotification({
-              message: `${totalCards} cards: Auto-sized to ${Math.round(densityScale * 100)}% to prevent overlap. Use zoom to see details.`,
-              type: 'info'
-            });
-          }
-        }
-      };
-
-      reader.readAsDataURL(file);
-    });
-
-    // Close modal and clear pending files
+    // Close first: reading a large video takes a moment
     setModalOpen(false);
     setPendingFiles([]);
+
+    const results = await Promise.allSettled(pendingFiles.map(readMedia));
+    const newCards = results.flatMap(({ status, value }, index) => (status === 'rejected' ? [] : [{
+      id: reservedIds[index],
+      orientation,
+      mediaType: value.mediaType,
+      mediaSrc: value.mediaSrc,
+      videoFilename: value.mediaType === 'video' ? pendingFiles[index].name : null,
+      position: positions[index],
+      size: cardSize,
+      timestamp: Date.now()
+    }]));
+    useStore.setState((state) => ({ cards: [...state.cards, ...newCards] }));
+    saveToStorage();
+
+    const failed = pendingFiles.filter((_, index) => results[index].status === 'rejected').map((file) => file.name);
+    if (failed.length > 0) {
+      setNotification({ message: `Could not add ${failed.join(', ')}. Only images and videos work.`, type: 'warning' });
+    } else if (densityScale < 1.0) {
+      setNotification({
+        message: `${totalCards} cards: Auto-sized to ${Math.round(densityScale * 100)}% to prevent overlap. Use zoom to see details.`,
+        type: 'info'
+      });
+    }
   };
 
   const handleCancel = () => {
