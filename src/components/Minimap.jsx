@@ -153,7 +153,7 @@ const Minimap = () => {
           top: 4,
           left: 4,
           fontSize: '10px',
-          color: '#888',
+          color: '#aaa',
           pointerEvents: 'none',
           textTransform: 'uppercase',
           fontWeight: 'bold'
@@ -169,7 +169,7 @@ const Minimap = () => {
           bottom: 4,
           right: 4,
           fontSize: '10px',
-          color: '#888',
+          color: '#aaa',
           pointerEvents: 'none'
         }}
       >

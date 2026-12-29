@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/main.jsx", "test/**/*.{js,jsx}"],
+  "project": ["src/**/*.{js,jsx}", "test/**/*.{js,jsx}"],
+  "ignore": ["src/components/SaveMenu.jsx"],
+  "ignoreIssues": {
+    "src/lib/*.js": ["exports"],
+    "src/utils/storage.js": ["exports"]
+  }
+}

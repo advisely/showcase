@@ -19,7 +19,7 @@ export const rectanglesOverlap = (rect1, rect2, buffer = 30) => {
  * Check if a position overlaps with any existing cards
  * Increased buffer from 10px to 30px for better visual spacing
  */
-export const isPositionOccupied = (position, size, cards, buffer = 30) => {
+const isPositionOccupied = (position, size, cards, buffer = 30) => {
   const newRect = {
     x: position.x,
     y: position.y,
@@ -43,7 +43,7 @@ export const isPositionOccupied = (position, size, cards, buffer = 30) => {
  * Find a non-overlapping position near the target position
  * Uses a spiral pattern to search outward from the target
  */
-export const findNonOverlappingPosition = (targetPosition, size, cards, maxAttempts = 50) => {
+const findNonOverlappingPosition = (targetPosition, size, cards, maxAttempts = 50) => {
   // If no cards exist, use target position
   if (cards.length === 0) {
     return targetPosition;

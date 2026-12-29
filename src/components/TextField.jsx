@@ -109,6 +109,8 @@ const TextField = ({ textField, zIndex }) => {
       style={style}
       {...listeners}
       {...attributes}
+      role="group"
+      aria-label="Text field"
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
       initial={{ opacity: 0, scale: 0.8 }}

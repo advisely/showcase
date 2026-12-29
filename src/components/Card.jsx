@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useDraggable } from '@dnd-kit/core';
-import { CSS } from '@dnd-kit/utilities';
 import useStore from '../store/useStore';
 
 const Card = ({ card, zIndex = 1 }) => {
@@ -185,6 +184,8 @@ const Card = ({ card, zIndex = 1 }) => {
       whileHover={{ boxShadow: '0 12px 32px rgba(0,0,0,0.5)' }}
       {...listeners}
       {...attributes}
+      role="group"
+      aria-label={card.mediaType === 'video' ? 'Video card' : 'Image card'}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
     >
@@ -261,7 +262,7 @@ const Card = ({ card, zIndex = 1 }) => {
         />
       )}
 
-      <button className="card-delete" onClick={handleDelete}>
+      <button className="card-delete" onClick={handleDelete} aria-label="Delete card">
         ✕
       </button>
 
