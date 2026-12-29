@@ -25,7 +25,8 @@ const Toolbar = () => {
   const [isGroupSettingsOpen, setIsGroupSettingsOpen] = useState(false);
   const [isElementsMenuOpen, setIsElementsMenuOpen] = useState(false);
   const [isExpressionMenuOpen, setIsExpressionMenuOpen] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const isFullscreen = useStore(state => state.isFullscreenMode);
+  const setIsFullscreen = useStore(state => state.setFullscreenMode);
   const [editingName, setEditingName] = useState('');
 
   const setModalOpen = useStore(state => state.setModalOpen);
@@ -183,7 +184,7 @@ const Toolbar = () => {
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
     };
-  }, []);
+  }, [setIsFullscreen]);
 
   // Keyboard shortcuts for file operations
   useEffect(() => {

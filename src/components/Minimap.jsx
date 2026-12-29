@@ -4,7 +4,8 @@ import useStore from '../store/useStore';
 
 const Minimap = () => {
   const cards = useStore(state => state.cards);
-  const groups = useStore(state => state.groups);
+  const allGroups = useStore(state => state.groups);
+  const groups = allGroups.filter(group => !group.hidden);
   const panX = useStore(state => state.panX);
   const panY = useStore(state => state.panY);
   const zoomLevel = useStore(state => state.zoomLevel);

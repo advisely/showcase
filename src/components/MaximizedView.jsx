@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useStore from '../store/useStore';
+import { cardsInGroup } from '../utils/groups';
 
 const MaximizedView = () => {
   const maximizedCard = useStore(state => state.maximizedCard);
@@ -17,16 +18,13 @@ const MaximizedView = () => {
 
   const card = cards.find(c => c.id === maximizedCard);
 
-  // Get cards in the same group for navigation
-  const groupCards = card?.groupId
-    ? cards.filter(c => c.groupId === card.groupId)
-    : [];
+  // Get cards in the same group for navigation, in the group's own order
+  const group = groups.find(g => g.id === card?.groupId);
+  const groupCards = useMemo(() => cardsInGroup(cards, group), [cards, group]);
   const currentIndex = groupCards.findIndex(c => c.id === card?.id);
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex < groupCards.length - 1;
-  const groupName = card?.groupId
-    ? groups.find(g => g.id === card.groupId)?.name
-    : null;
+  const groupName = group?.name;
 
   // Navigation handlers
   const goToPrev = useCallback(() => {

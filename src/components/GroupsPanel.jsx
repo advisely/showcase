@@ -1,31 +1,10 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useStore from '../store/useStore';
+import { formatDuration, parseDuration } from '../utils/groups';
 import { darkShadows, borderRadius, colors } from '../lib/theme';
 import { fadeInLeft, staggerContainer, staggerItem } from '../lib/animations';
 
-// Helper to format seconds to mm:ss
-const formatDuration = (totalSeconds) => {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-};
-
-// Helper to parse mm:ss to seconds
-const parseDuration = (str) => {
-  const parts = str.split(':');
-  if (parts.length === 2) {
-    const minutes = parseInt(parts[0], 10) || 0;
-    const seconds = parseInt(parts[1], 10) || 0;
-    return minutes * 60 + seconds;
-  }
-  return 60; // Default to 1 minute
-};
-
-/**
- * GroupsPanel - Sidebar for managing groups (Parts, Chapters, Sections, etc.)
- * Allows creating, reordering, and navigating between groups
- */
 const GroupsPanel = () => {
   const [isAddingGroup, setIsAddingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
@@ -432,7 +411,7 @@ const GroupsPanel = () => {
                   onChange={(e) => setDurationInput(e.target.value)}
                   onBlur={(e) => {
                     const seconds = parseDuration(e.target.value);
-                    if (seconds > 0) {
+                    if (seconds) {
                       setGroupSettings({ durationPerCard: seconds });
                       saveToStorage();
                     }

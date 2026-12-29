@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import debounce from 'lodash.debounce';
 import { forgetSavedVersion, loadPresentation, migrateFromLocalStorage, noteBeforeLeaving, savePresentation } from '../utils/storage';
+import { cardsInGroup } from '../utils/groups';
 import { DEFAULT_BACKGROUND, DEFAULT_LAYOUT_SETTINGS, DEFAULT_NAME, parsePresentation, serializePresentation } from '../utils/presentation';
 
 /** A fresh object for each change that is not stored yet, or null. */
@@ -296,8 +297,6 @@ const useStore = create((set, get) => ({
 
   setFullscreenMode: (isFullscreen) => set({ isFullscreenMode: isFullscreen }),
 
-  toggleFullscreenMode: () => set((state) => ({ isFullscreenMode: !state.isFullscreenMode })),
-
   setNotification: (notification) => {
     const state = get();
 
@@ -482,17 +481,7 @@ const useStore = create((set, get) => ({
     // If expanding, arrange cards inside the group bounds
     let updatedCards = state.cards;
     if (isExpanding) {
-      // Get cards sorted by cardOrder for proper positioning
-      const cardOrder = group.cardOrder || [];
-      const groupCards = state.cards
-        .filter(c => c.groupId === groupId)
-        .sort((a, b) => {
-          const indexA = cardOrder.indexOf(a.id);
-          const indexB = cardOrder.indexOf(b.id);
-          const orderA = indexA === -1 ? 999999 : indexA;
-          const orderB = indexB === -1 ? 999999 : indexB;
-          return orderA - orderB;
-        });
+      const groupCards = cardsInGroup(state.cards, group);
 
       if (groupCards.length > 0) {
         const padding = 20;
@@ -643,66 +632,11 @@ const useStore = create((set, get) => ({
   // Reorder cards within a group (for drag and drop reordering)
   reorderCardsInGroup: (groupId, fromIndex, toIndex) => set((state) => {
     const group = state.groups.find(g => g.id === groupId);
-    if (!group) return state;
-
-    // Get the cards in this group to build/validate cardOrder
-    const groupCardIds = state.cards
-      .filter(c => c.groupId === groupId)
-      .map(c => c.id);
-
-    if (groupCardIds.length === 0) return state;
-
-    // Build cardOrder from scratch if empty or out of sync
-    // This ensures we always have a valid cardOrder to work with
-    const existingOrder = group.cardOrder || [];
-
-    // Build cardOrder: use existing order for valid cards, append any new cards
-    let cardOrder;
-    if (existingOrder.length === 0) {
-      cardOrder = [...groupCardIds];
-    } else {
-      const validExisting = existingOrder.filter(id => groupCardIds.includes(id));
-      const newCards = groupCardIds.filter(id => !existingOrder.includes(id));
-      cardOrder = [...validExisting, ...newCards];
-    }
-
-    // Validate indices
-    if (fromIndex < 0 || fromIndex >= cardOrder.length ||
-        toIndex < 0 || toIndex >= cardOrder.length ||
-        fromIndex === toIndex) {
-      return state;
-    }
-
-    // Perform the reorder: remove from old position and insert at new position
-    const movedCardId = cardOrder[fromIndex];
-    cardOrder = cardOrder.filter((_, i) => i !== fromIndex);
-    cardOrder.splice(toIndex, 0, movedCardId);
-
-    return {
-      groups: state.groups.map(g =>
-        g.id === groupId
-          ? { ...g, cardOrder, cardOrderUpdatedAt: Date.now() }
-          : g
-      )
-    };
+    const cardOrder = cardsInGroup(state.cards, group).map(card => card.id);
+    if (!(fromIndex in cardOrder) || !(toIndex in cardOrder)) return state;
+    cardOrder.splice(toIndex, 0, ...cardOrder.splice(fromIndex, 1));
+    return { groups: state.groups.map(g => (g.id === groupId ? { ...g, cardOrder } : g)) };
   }),
-
-  // Get cards belonging to a specific group, sorted by cardOrder
-  getCardsInGroup: (groupId) => {
-    const state = get();
-    const group = state.groups.find(g => g.id === groupId);
-    const cardOrder = group?.cardOrder || [];
-    const filtered = state.cards.filter(card => card.groupId === groupId);
-
-    // Sort by cardOrder, cards not in cardOrder go to the end
-    return filtered.sort((a, b) => {
-      const indexA = cardOrder.indexOf(a.id);
-      const indexB = cardOrder.indexOf(b.id);
-      const orderA = indexA === -1 ? 999999 : indexA;
-      const orderB = indexB === -1 ? 999999 : indexB;
-      return orderA - orderB;
-    });
-  },
 
   // Get ungrouped cards
   getUngroupedCards: () => {
@@ -716,17 +650,7 @@ const useStore = create((set, get) => ({
     const group = state.groups.find(g => g.id === groupId);
     if (!group) return;
 
-    // Get cards sorted by cardOrder for proper positioning
-    const cardOrder = group.cardOrder || [];
-    const groupCards = state.cards
-      .filter(c => c.groupId === groupId)
-      .sort((a, b) => {
-        const indexA = cardOrder.indexOf(a.id);
-        const indexB = cardOrder.indexOf(b.id);
-        const orderA = indexA === -1 ? 999999 : indexA;
-        const orderB = indexB === -1 ? 999999 : indexB;
-        return orderA - orderB;
-      });
+    const groupCards = cardsInGroup(state.cards, group);
     if (groupCards.length === 0) return;
 
     const layout = layoutType || group.innerLayout || 'grid';

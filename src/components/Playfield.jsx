@@ -14,10 +14,14 @@ import GroupSettingsModal from './GroupSettingsModal';
  * When multiple groups overlap, this ensures the drop targets the visually topmost group.
  */
 const zIndexAwareCollisionDetection = (args) => {
-  const { droppableContainers } = args;
+  // The places inside a group count only while one of its own thumbnails is dragged
+  const dragged = args.active.data.current;
+  const droppableContainers = args.droppableContainers.filter(({ data: { current: place } }) => (
+    place?.type !== 'thumbnail' || (dragged?.type === 'thumbnail' && dragged.groupId === place.groupId)
+  ));
 
   // First, find droppables where pointer is within bounds (most accurate for overlapping)
-  const pointerCollisions = pointerWithin(args);
+  const pointerCollisions = pointerWithin({ ...args, droppableContainers });
 
   if (pointerCollisions.length > 0) {
     // If multiple droppables contain the pointer, sort by z-index (descending)
@@ -36,7 +40,7 @@ const zIndexAwareCollisionDetection = (args) => {
   }
 
   // Fallback to rect intersection for cases where pointer isn't directly over a droppable
-  return rectIntersection(args);
+  return dragged?.type === 'thumbnail' ? [] : rectIntersection({ ...args, droppableContainers });
 };
 
 const Playfield = () => {
@@ -59,6 +63,7 @@ const Playfield = () => {
   const updateTextField = useStore(state => state.updateTextField);
   const moveGroupWithCards = useStore(state => state.moveGroupWithCards);
   const assignCardToGroup = useStore(state => state.assignCardToGroup);
+  const reorderCardsInGroup = useStore(state => state.reorderCardsInGroup);
   const toggleGroupExpanded = useStore(state => state.toggleGroupExpanded);
   const setPan = useStore(state => state.setPan);
   const setZoom = useStore(state => state.setZoom);
@@ -91,6 +96,21 @@ const Playfield = () => {
 
     const deltaX = delta.x / zoomLevel;
     const deltaY = delta.y / zoomLevel;
+
+    // A thumbnail: onto another one it takes its place, onto another group it moves there
+    const dragged = active.data?.current;
+    if (dragged?.type === 'thumbnail') {
+      const target = over?.data?.current;
+      if (target?.type === 'thumbnail') {
+        reorderCardsInGroup(dragged.groupId, dragged.index, target.index);
+      } else if (target && target.groupId !== dragged.groupId) {
+        assignCardToGroup(dragged.cardId, target.groupId);
+      } else {
+        return;
+      }
+      saveToStorage();
+      return;
+    }
 
     // Check if dragging a group (drag ID format: "drag-group-X")
     // Also check the data.type and data.groupId for reliability
@@ -200,18 +220,16 @@ const Playfield = () => {
     const preventSelection = (e) => e.preventDefault();
     const preventDrag = (e) => e.preventDefault();
 
-    if (playfieldRef.current) {
-      playfieldRef.current.addEventListener('selectstart', preventSelection);
-      playfieldRef.current.addEventListener('dragstart', preventDrag);
-      playfieldRef.current.addEventListener('dragover', preventDrag);
-    }
+    const playfield = playfieldRef.current;
+    if (!playfield) return;
+    playfield.addEventListener('selectstart', preventSelection);
+    playfield.addEventListener('dragstart', preventDrag);
+    playfield.addEventListener('dragover', preventDrag);
 
     return () => {
-      if (playfieldRef.current) {
-        playfieldRef.current.removeEventListener('selectstart', preventSelection);
-        playfieldRef.current.removeEventListener('dragstart', preventDrag);
-        playfieldRef.current.removeEventListener('dragover', preventDrag);
-      }
+      playfield.removeEventListener('selectstart', preventSelection);
+      playfield.removeEventListener('dragstart', preventDrag);
+      playfield.removeEventListener('dragover', preventDrag);
     };
   }, []);
 
@@ -330,7 +348,7 @@ const Playfield = () => {
       container.style.setProperty('--bg-color', 'transparent');
       container.style.setProperty('--bg-repeat', 'no-repeat');
     } else if (background.mode === 'image' && background.image) {
-      container.style.setProperty('--bg-image', `url(${background.image})`);
+      container.style.setProperty('--bg-image', `url("${background.image}")`);
       container.style.setProperty('--bg-size', '100% 100%');
       container.style.setProperty('--bg-position', 'center');
       container.style.setProperty('--bg-color', background.color || '#2c3e50');
