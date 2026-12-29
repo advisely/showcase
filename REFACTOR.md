@@ -31,7 +31,7 @@ Tests are split into the expected path, the paths that go wrong, and the limits 
 Mutation covers decision logic; it runs in a pass over this map or with a fix from `KNOWN_ISSUES.md`, not with every feature, so an open cell is the waiting list. Failure handling means a pass that looked for swallowed errors and false success.
 Performance is for screens, APIs and jobs; elsewhere n/a.
 
-Last update: **2026-12-29, v2.5.0**
+Last update: **2026-12-29, v2.5.0**, all four items closed and `npm run gate` passed on 0b039da
 
 ## 1. Storage and files
 
