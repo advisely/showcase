@@ -5,10 +5,11 @@ import useStore from '../store/useStore';
 
 const Card = ({ card, zIndex = 1 }) => {
   const [isResizing, setIsResizing] = useState(false);
-  const [size, setSize] = useState(card.size || {
+  const [draftSize, setSize] = useState(null); // while it is being resized
+  const size = draftSize ?? card.size ?? {
     width: card.orientation === 'landscape' ? 300 : 200,
     height: card.orientation === 'landscape' ? 200 : 300
-  });
+  };
   const [contextMenu, setContextMenu] = useState({ show: false, x: 0, y: 0 });
 
   const cardRef = useRef(null);
@@ -91,7 +92,8 @@ const Card = ({ card, zIndex = 1 }) => {
 
     const handleMouseUp = () => {
       setIsResizing(false);
-      updateCard(card.id, { size });
+      if (draftSize) updateCard(card.id, { size: draftSize });
+      setSize(null);
       saveToStorage();
     };
 
@@ -102,7 +104,7 @@ const Card = ({ card, zIndex = 1 }) => {
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isResizing, card.id, size, updateCard, saveToStorage]);
+  }, [isResizing, card.id, draftSize, updateCard, saveToStorage]);
 
   // Handle click to maximize
   const handleClick = (e) => {

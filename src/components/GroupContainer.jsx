@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useDraggable, useDroppable } from '@dnd-kit/core';
+import { useDndContext, useDraggable, useDroppable } from '@dnd-kit/core';
 import useStore from '../store/useStore';
 import GroupThumbnail from './GroupThumbnail';
 import { cardsInGroup, formatDuration } from '../utils/groups';
@@ -101,6 +101,10 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
     data: { type: 'group-drop', groupId: group.id, zIndex },
   });
 
+  // A thumbnail on its way to another group has to pass above that group
+  const dragged = useDndContext().active?.data.current;
+  const holdsDragged = dragged?.type === 'thumbnail' && dragged.groupId === group.id;
+
   // Combine refs for both draggable and droppable
   const setNodeRef = (node) => {
     setDraggableRef(node);
@@ -167,7 +171,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
   useEffect(() => {
     if (cardCount === 0 || isResizing) return;
 
-    const headerHeight = group.style?.showHeader ? 50 : 10;
+    const headerHeight = group.style?.showHeader ? 50 : 28; // without one, the strip to drag the group by
     const padding = 12;
     const gap = groupSettings?.thumbnailGap || 8;
     const thumbnailSize = groupSettings?.thumbnailSize || 60;
@@ -396,9 +400,8 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
         WebkitBackdropFilter: `blur(${groupSettings?.backgroundBlur || 12}px)`,
         border: isOver ? `3px solid ${style.color}` : getBorderStyle(),
         borderRadius: borderRadius.lg,
-        zIndex: zIndex + (isDragging ? 1000 : 0),
+        zIndex: zIndex + (isDragging || holdsDragged ? 1000 : 0),
         pointerEvents: 'auto',
-        overflow: 'hidden',
       }}
       onClick={handleSelect}
     >
@@ -538,7 +541,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
         {/* Thumbnail grid when not expanded and has cards */}
         {!isExpanded && cardCount > 0 && (
           <motion.div
-            key={`thumbnail-grid-${cardCount}`}
+            key="thumbnail-grid"
             variants={getThumbnailGridVariants(groupSettings?.animationSpeed || 1)}
             initial="hidden"
             animate="visible"

@@ -174,7 +174,7 @@ const Minimap = () => {
           pointerEvents: 'none'
         }}
       >
-        {groups.length > 0 ? `${groups.length} groups` : ''}{groups.length > 0 && ungroupedCards.length > 0 ? ' • ' : ''}{ungroupedCards.length > 0 ? `${ungroupedCards.length} cards` : ''}{groups.length === 0 && ungroupedCards.length === 0 ? `${cards.length} cards` : ''}
+        {groups.length > 0 ? `${groups.length} groups` : ''}{groups.length > 0 && ungroupedCards.length > 0 ? ' • ' : ''}{ungroupedCards.length > 0 ? `${ungroupedCards.length} cards` : ''}{groups.length === 0 && ungroupedCards.length === 0 ? '0 cards' : ''}
       </div>
     </motion.div>
   );

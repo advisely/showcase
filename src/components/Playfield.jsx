@@ -26,14 +26,8 @@ const zIndexAwareCollisionDetection = (args) => {
   if (pointerCollisions.length > 0) {
     // If multiple droppables contain the pointer, sort by z-index (descending)
     // Groups pass their zIndex in the data prop
-    const sorted = [...pointerCollisions].sort((a, b) => {
-      // droppableContainers is an array, find by id
-      const aContainer = droppableContainers.find(c => c.id === a.id);
-      const bContainer = droppableContainers.find(c => c.id === b.id);
-      const aZIndex = aContainer?.data?.current?.zIndex || 0;
-      const bZIndex = bContainer?.data?.current?.zIndex || 0;
-      return bZIndex - aZIndex; // Higher z-index first
-    });
+    const zIndexOf = (collision) => collision.data.droppableContainer.data.current?.zIndex || 0;
+    const sorted = [...pointerCollisions].sort((a, b) => zIndexOf(b) - zIndexOf(a)); // Higher z-index first
 
     // Return only the topmost droppable to prevent dropping on obscured groups
     return [sorted[0]];
@@ -180,7 +174,7 @@ const Playfield = () => {
     if (e.target !== playfieldRef.current) return;
 
     // Find any expanded group and collapse it
-    const expandedGroup = groups.find(g => g.expanded);
+    const expandedGroup = groups.find(g => g.expanded && !g.hidden);
     if (expandedGroup) {
       toggleGroupExpanded(expandedGroup.id);
       saveToStorage();

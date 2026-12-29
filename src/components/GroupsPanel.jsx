@@ -8,7 +8,7 @@ import { fadeInLeft, staggerContainer, staggerItem } from '../lib/animations';
 const GroupsPanel = () => {
   const [isAddingGroup, setIsAddingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
-  const [durationInput, setDurationInput] = useState('');
+  const [durationInput, setDurationInput] = useState(null); // null: not being edited
 
   const groups = useStore(state => state.groups);
   const cards = useStore(state => state.cards);
@@ -117,7 +117,7 @@ const GroupsPanel = () => {
               backgroundColor: '#1a1a1a',
               borderRight: '1px solid #3a3a3a',
               boxShadow: darkShadows.lg,
-              zIndex: 1000,
+              zIndex: 1001, // above the map, which reaches this far on a phone
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
@@ -407,7 +407,7 @@ const GroupsPanel = () => {
                 </label>
                 <input
                   type="text"
-                  value={durationInput || formatDuration(groupSettings.durationPerCard)}
+                  value={durationInput ?? formatDuration(groupSettings.durationPerCard)}
                   onChange={(e) => setDurationInput(e.target.value)}
                   onBlur={(e) => {
                     const seconds = parseDuration(e.target.value);
@@ -415,7 +415,7 @@ const GroupsPanel = () => {
                       setGroupSettings({ durationPerCard: seconds });
                       saveToStorage();
                     }
-                    setDurationInput('');
+                    setDurationInput(null);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {

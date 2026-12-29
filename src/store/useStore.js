@@ -464,7 +464,8 @@ const useStore = create((set, get) => ({
   // Toggle group expanded state (thumbnail view vs full-size cards)
   // When expanding: grow group size and arrange cards in a grid inside
   // When collapsing: shrink group size back
-  toggleGroupExpanded: (groupId) => set((state) => {
+  toggleGroupExpanded: (groupId) => {
+    set((state) => {
     const group = state.groups.find(g => g.id === groupId);
     if (!group) return state;
 
@@ -536,7 +537,11 @@ const useStore = create((set, get) => ({
           : g
       )
     };
-  }),
+    });
+    // Opening lays the cards out in a grid; a group with a layout of its own gets that one
+    const group = get().groups.find(g => g.id === groupId);
+    if (group?.expanded && ['line', 'circle'].includes(group.innerLayout)) get().arrangeCardsInGroup(groupId);
+  },
 
   // Assign a card to a group
   // Card becomes a thumbnail icon inside the group (group stays collapsed)
@@ -573,7 +578,6 @@ const useStore = create((set, get) => ({
           : c
       ),
       // ALWAYS update the target group to force re-render and show new card
-      // The lastCardAdded timestamp ensures a new object reference is created
       groups: state.groups.map(g => {
         // Remove card from previous group's cardOrder
         if (previousGroupId && g.id === previousGroupId && g.id !== groupId) {
@@ -594,7 +598,6 @@ const useStore = create((set, get) => ({
 
         const updatedGroup = {
           ...g,
-          lastCardAdded: Date.now(),
           cardOrder: newCardOrder
         };
 
@@ -638,12 +641,6 @@ const useStore = create((set, get) => ({
     return { groups: state.groups.map(g => (g.id === groupId ? { ...g, cardOrder } : g)) };
   }),
 
-  // Get ungrouped cards
-  getUngroupedCards: () => {
-    const state = get();
-    return state.cards.filter(card => !card.groupId);
-  },
-
   // Arrange cards within a specific group using the group's inner layout
   arrangeCardsInGroup: (groupId, layoutType = null) => {
     const state = get();
@@ -664,11 +661,13 @@ const useStore = create((set, get) => ({
     const startY = group.position.y + padding + headerHeight;
 
     let updatedCards = [...state.cards];
+    const minCardWidth = 60;
+    let groupWidth = group.size.width;
 
     switch (layout) {
       case 'grid': {
         const cols = Math.ceil(Math.sqrt(groupCards.length));
-        const cardWidth = Math.min(200, (availableWidth - (cols - 1) * 20) / cols);
+        const cardWidth = Math.max(minCardWidth, Math.min(200, (availableWidth - (cols - 1) * 20) / cols));
         const cardHeight = cardWidth * 0.67; // Maintain aspect ratio
 
         groupCards.forEach((card, index) => {
@@ -687,8 +686,10 @@ const useStore = create((set, get) => ({
       }
 
       case 'line': {
-        const cardWidth = Math.min(200, (availableWidth - (groupCards.length - 1) * 20) / groupCards.length);
+        // A long line makes the group wider rather than its cards too small to see
+        const cardWidth = Math.max(minCardWidth, Math.min(200, (availableWidth - (groupCards.length - 1) * 20) / groupCards.length));
         const cardHeight = cardWidth * 0.67;
+        groupWidth = Math.max(groupWidth, groupCards.length * (cardWidth + 20) - 20 + padding * 2);
 
         groupCards.forEach((card, index) => {
           const x = startX + index * (cardWidth + 20);
@@ -706,8 +707,8 @@ const useStore = create((set, get) => ({
       case 'circle': {
         const centerX = startX + availableWidth / 2;
         const centerY = startY + availableHeight / 2;
-        const radius = Math.min(availableWidth, availableHeight) / 2 - 60;
-        const cardSize = Math.min(120, radius * 0.6);
+        const radius = Math.max(40, Math.min(availableWidth, availableHeight) / 2 - 60);
+        const cardSize = Math.max(minCardWidth, Math.min(120, radius * 0.6));
 
         groupCards.forEach((card, index) => {
           const angle = (index / groupCards.length) * Math.PI * 2 - Math.PI / 2;
@@ -729,51 +730,10 @@ const useStore = create((set, get) => ({
         break;
     }
 
-    set({ cards: updatedCards });
-
-    // Update group's inner layout setting
-    if (layoutType) {
-      get().updateGroup(groupId, { innerLayout: layoutType });
-    }
-  },
-
-  // Auto-resize group to fit its cards
-  autoResizeGroup: (groupId) => {
-    const state = get();
-    const group = state.groups.find(g => g.id === groupId);
-    if (!group) return;
-
-    const groupCards = state.cards.filter(c => c.groupId === groupId);
-    if (groupCards.length === 0) return;
-
-    const padding = 30;
-    const headerHeight = group.style.showHeader ? 50 : 10;
-
-    // Calculate bounding box of all cards
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-
-    groupCards.forEach(card => {
-      const cardX = card.position?.x || 0;
-      const cardY = card.position?.y || 0;
-      const cardW = card.size?.width || 200;
-      const cardH = card.size?.height || 150;
-
-      minX = Math.min(minX, cardX);
-      minY = Math.min(minY, cardY);
-      maxX = Math.max(maxX, cardX + cardW);
-      maxY = Math.max(maxY, cardY + cardH);
+    set({
+      cards: updatedCards,
+      groups: state.groups.map(g => (g.id === groupId ? { ...g, innerLayout: layoutType || g.innerLayout, size: { ...g.size, width: groupWidth } } : g)),
     });
-
-    const newPosition = {
-      x: minX - padding,
-      y: minY - padding - headerHeight,
-    };
-    const newSize = {
-      width: maxX - minX + padding * 2,
-      height: maxY - minY + padding * 2 + headerHeight,
-    };
-
-    get().updateGroup(groupId, { position: newPosition, size: newSize });
   },
 
   // Navigate/pan to a specific group

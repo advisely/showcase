@@ -55,6 +55,7 @@ test('a thumbnail dragged onto another group moves there', async ({ page }) => {
   await drag(page, thumbs(page).nth(0), page.getByText('Drop cards here'));
   await expect(page.getByText('Drop cards here')).toHaveCount(0);
   await expect(thumbs(page)).toHaveCount(3);
+  for (const thumb of await thumbs(page).all()) await expect(thumb.locator('> div')).toHaveCSS('opacity', '1');
   await expect(page.getByText('2 cards', { exact: true }).first()).toBeVisible();
 });
 
@@ -77,4 +78,50 @@ test('the total time hides while the app is fullscreen', async ({ page }) => {
   await expect(page.getByText('Total: 03:00')).toHaveCount(0);
   await page.evaluate(() => document.exitFullscreen());
   await expect(page.getByText('Total: 03:00')).toBeVisible();
+});
+
+test('a thumbnail stays visible while it is dragged out of its group', async ({ page }) => {
+  await open(page, [group('group-0', { size: { width: 200, height: 150 } })]);
+  await page.waitForTimeout(400);
+  const from = await middle(thumbs(page).first());
+  const below = (await page.getByText('Total: 03:00').boundingBox()).y + 90;
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, below, { steps: 8 });
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('[data-thumbnail]')?.dataset.thumbnail, [from.x, below])).toBe('card-0');
+  await page.mouse.up();
+  await expect.poll(() => colours(thumbs(page).locator('img'))).toEqual(COLOURS);
+});
+
+test('the layout buttons of a selected group can be used, and the cards take their new size', async ({ page }) => {
+  await open(page, [group('group-0', { size: { width: 150, height: 150 } })]);
+  await thumbs(page).first().click(); // opens and selects it
+  const width = () => page.locator('.card').first().evaluate((el) => el.offsetWidth);
+  await expect(page.locator('.card')).toHaveCount(3);
+  const before = await width();
+  await page.getByTitle('Circle').click();
+  await expect.poll(width).toBeLessThan(before);
+});
+
+test('a click beside the groups closes the open one, though a hidden one is open too', async ({ page }) => {
+  await open(page, [group('group-1', { hidden: true, expanded: true }), group('group-0', { expanded: true, order: 1, size: { width: 280, height: 260 } })]);
+  await expect(page.locator('.card')).toHaveCount(3);
+  await page.locator('.playfield').click({ position: { x: 380, y: 20 } });
+  await expect(page.locator('.card')).toHaveCount(0);
+  await expect(thumbs(page)).toHaveCount(3);
+});
+
+test('the time per card can be cleared and typed', async ({ page }) => {
+  await open(page, [group('group-0')]);
+  await page.getByTitle('Arrange Elements').click();
+  await page.getByText('📑').click();
+  const field = page.getByPlaceholder('mm:ss');
+  await field.click();
+  await field.press('ControlOrMeta+a');
+  await field.press('Backspace');
+  await expect(field).toHaveValue('');
+  await field.pressSequentially('2:30');
+  await field.press('Enter');
+  await expect(field).toHaveValue('02:30');
+  await expect(page.getByText('Total: 07:30')).toBeVisible();
 });

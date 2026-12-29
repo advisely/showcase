@@ -38,8 +38,25 @@ describe('groups', () => {
     expect(at('c').y).toBeLessThan(at('b').y);
   });
 
+  test.each(['circle', 'line'])('a %s layout is still there when the group is closed and opened again', (layout) => {
+    store().toggleGroupExpanded('g');
+    store().arrangeCardsInGroup('g', layout);
+    const before = store().cards;
+    store().toggleGroupExpanded('g');
+    store().toggleGroupExpanded('g');
+    expect(store().cards).toEqual(before);
+  });
+
+  test.each(['circle', 'line', 'grid'])('forty cards in a %s stay large enough to see', (layout) => {
+    useStore.setState({ cards: Array.from({ length: 40 }, (_, n) => ({ id: `card-${n}`, groupId: 'g' })) });
+    store().arrangeCardsInGroup('g', layout);
+    for (const { size } of store().cards) expect(size.width).toBeGreaterThanOrEqual(40);
+    const [group] = store().groups;
+    if (layout === 'line') expect(Math.max(...store().cards.map((c) => c.position.x + c.size.width))).toBeLessThanOrEqual(group.position.x + group.size.width);
+  });
+
   test('times are read and written as mm:ss, and nothing else is taken for a time', () => {
-    expect([0, 5, 60, 754, 6000].map(formatDuration)).toEqual(['00:00', '00:05', '01:00', '12:34', '100:00']);
+    expect([0, 5, 60, 754, 6000, 92.1].map(formatDuration)).toEqual(['00:00', '00:05', '01:00', '12:34', '100:00', '01:32']);
     expect(['1:30', ' 02:05 ', '0:09'].map(parseDuration)).toEqual([90, 125, 9]);
     expect(['', '90', '0:00', '1:75', 'a:b', '-1:00', '1:2:3'].map(parseDuration)).toEqual(Array(7).fill(null));
   });
