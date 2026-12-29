@@ -31,7 +31,7 @@ Tests are split into the expected path, the paths that go wrong, and the limits 
 Mutation covers decision logic; it runs in a pass over this map or with a fix from `KNOWN_ISSUES.md`, not with every feature, so an open cell is the waiting list. Failure handling means a pass that looked for swallowed errors and false success.
 Performance is for screens, APIs and jobs; elsewhere n/a.
 
-Last update: **2026-12-29, v2.5.0 (in progress)**
+Last update: **2026-12-29, v2.5.0**
 
 ## 1. Storage and files
 
@@ -70,6 +70,9 @@ Last update: **2026-12-29, v2.5.0 (in progress)**
 
 | Block | Risk | Simplify | Review | Security | Tests: happy | Tests: non-happy | Tests: edge | Mutation | Failure handling | Performance |
 |---|---|---|---|---|---|---|---|---|---|---|
+| **Scenes** `src/components/ScenesPanel.jsx`, `SceneThumbnail.jsx`; store: `addScene`, `updateScene`, `deleteScene`, `moveScene`, `goToScene` | Normal | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | None on record | None on record | Full, 2026-12-29, v2.5.0 |
+| **Camera** `src/utils/camera.js` | Normal | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | None on record | n/a | n/a |
+| **Presenting** `src/components/PresentationMode.jsx`, `PresenterView.jsx`; store: `startPresenting`, `showScene`, `toggleOverview`, `stopPresenting` | Normal | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | None on record | Full, 2026-12-29, v2.5.0 | None on record |
 | **Maximized card** `src/components/MaximizedView.jsx` | Normal | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | None on record | None on record | None on record |
 
 ## 5. Shell
@@ -85,4 +88,8 @@ Last update: **2026-12-29, v2.5.0 (in progress)**
 High risk first. A line names the block and the missing passes. It is not a task until the owner puts it on the
 roadmap or approves it.
 
-Every block: every pass.
+1. **Every High-risk block**: mutation tests.
+2. **Browser storage, Save and load, Import and export, Startup**: a full review of the whole block. v2.5.0 covered the lines it changed, which is most of them.
+3. **Group records**: simplify, and the ways a change can go wrong.
+4. **Layouts, Notices and errors, Toolbar**: every pass, apart from the lines v2.5.0 changed.
+5. **Card, Text**: tests for resizing and editing, and keyboard use (KI-005).

@@ -42,6 +42,9 @@ showcase/
 │   │   ├── Minimap.jsx       # Navigation overview
 │   │   ├── LayoutGuides.jsx  # Visual layout helpers
 │   │   ├── BackgroundMenu.jsx # Background settings
+│   │   ├── GroupContainer.jsx # Group on the canvas (GroupThumbnail.jsx: its cards)
+│   │   ├── ScenesPanel.jsx   # Scenes: named views of the board
+│   │   ├── PresentationMode.jsx # Presenting (PresenterView.jsx: own window)
 │   │   └── ...
 │   │
 │   ├── store/
@@ -49,12 +52,19 @@ showcase/
 │   │
 │   ├── utils/
 │   │   ├── storage.js        # IndexedDB operations
+│   │   ├── presentation.js   # Saved format: the only place that writes or reads it
+│   │   ├── camera.js         # What is in view, scenes to camera
+│   │   ├── groups.js         # Card order and timing
 │   │   └── export.js         # Import/export utilities
 │   │
 │   ├── App.jsx               # Root component
 │   ├── App.css               # Global styles
 │   └── main.jsx              # Entry point
 │
+├── test/                     # unit/ (vitest) and e2e/ (Playwright, 3 screen sizes)
+├── scripts/gate.sh           # Every check before a release: npm run gate
+├── KNOWN_ISSUES.md           # Found and not fixed: read before planning
+├── REFACTOR.md               # What each block has been through
 ├── PLAN.md                   # Roadmap & feature planning
 ├── CHANGELOG.md              # Version history
 ├── QUICKSTART.md             # User getting started guide
@@ -65,7 +75,7 @@ showcase/
 
 ### State Management (Zustand)
 
-**Global State Tree (v2.4.0):**
+**Global State Tree (v2.5.0):**
 ```javascript
 {
   // Project Metadata
@@ -75,6 +85,9 @@ showcase/
   cards: [],              // Media cards (images/videos)
   textFields: [],         // Text elements
   groups: [],             // Group containers for organizing cards
+
+  scenes: [],             // Views of the board to present: name, notes, area
+  presenting: null,       // { index, overview, startedAt } while presenting
 
   // UI State
   background: {},         // Color/gradient/image with effects
@@ -105,6 +118,7 @@ showcase/
   lastSaved: null,
   lastSavedFileName: null,
   storageError: null,
+  storagePaused: true,    // Nothing is written until the saved work was read
   autoSaveEnabled: true
 }
 ```
@@ -141,7 +155,7 @@ showcase/
 1. **State First** - Add to `useStore.js` with actions
 2. **Component** - Create in `src/components/`
 3. **Integration** - Wire up in `Playfield.jsx` or `Toolbar.jsx`
-4. **Persistence** - Update `saveToStorage()` and `loadFromStorage()`
+4. **Persistence** - Add the field to `serializePresentation()` and `parsePresentation()` in `utils/presentation.js`. A file is untrusted: check every value there
 5. **UI/UX** - Follow existing motion patterns (Framer Motion)
 
 ### Performance Rules
@@ -328,6 +342,7 @@ arrangeInMyLayout: () => set((state) => {
 
 ### Before Submitting PR
 
+- [ ] Commit, then run `npm run gate` - Everything passes
 - [ ] Run `npm run dev` - No console errors
 - [ ] Test drag & drop - Smooth, no lag
 - [ ] Test save/load - Data persists
@@ -349,6 +364,8 @@ arrangeInMyLayout: () => set((state) => {
 - **User Guide:** [QUICKSTART.md](./QUICKSTART.md) - For end users
 - **Feature Planning:** [PLAN.md](./PLAN.md) - Roadmap and upcoming features
 - **Changes:** [CHANGELOG.md](./CHANGELOG.md) - Version history
+- **Open problems:** [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) - Found and not fixed
+- **Review map:** [REFACTOR.md](./REFACTOR.md) - What each part has been through
 - **Overview:** [README.md](./README.md) - Project introduction
 
 ---

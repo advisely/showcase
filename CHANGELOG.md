@@ -1,5 +1,52 @@
 # Changelog
 
+## [2.5.0] - 2026-12-29
+
+### 🎬 Presentation Mode
+
+- **Scenes** - Open **Present** in the toolbar, frame a part of the board and choose **Add this view**. Scenes can be
+  named, reordered, framed again and given notes. They are saved with the presentation and in exported files, notes
+  included
+- **Presenting** - The tools disappear and the camera moves from scene to scene. A click on a card opens it, a click
+  beside it goes on. Nothing can be moved or changed by accident, and your own zoom and position are kept
+- **Keyboard** - Arrows, Space, Page Up/Down, Home, End and 1 to 9 to move, `O` for the whole board, `N` for the
+  presenter window, `Esc` to end
+- **Presenter window** - Your notes, the next scene and a timer, in a window for your own screen
+
+### 📑 Groups
+
+- **Reorder cards** in a closed group by dragging their thumbnails, or drag one to another group, by mouse or touch.
+  The order also leads the arrows in the full view of a card
+- **Hide a group** from the canvas and the map, and show it again from the sidebar
+- **Time per card** in the sidebar, with the total on each group
+- A circle or line layout is still there when a group is opened again, and many cards stay large enough to see
+- The layout buttons under a selected group can be seen and used
+
+### 🛡️ Your work is kept
+
+- Fixed: videos were lost on reload
+- Fixed: loading an exported JSON file, and exporting a ZIP with videos, failed
+- Fixed: a manual save could be dropped, and a change made just before leaving the page was lost
+- Fixed: new cards could take the ID of an existing card, and loading a file could mix up groups
+- Fixed: guide colour and thickness were not saved
+- Two tabs with the same presentation no longer overwrite each other: the older one stops saving and says so
+- Saved work that cannot be opened is never replaced without asking
+- A file that cannot be opened leaves the board as it was. Files are checked before they are used: nothing in one can
+  load a remote address, freeze the app or fill the memory
+
+### 🔧 Other changes
+
+- A long text now wraps at a fixed width, so it looks the same on every screen. Long texts may wrap in another place
+  than before
+- The Elements and Expression menus fit on phones and tablets
+- Better contrast and labels for screen readers
+- File format 2.2. Files from earlier versions still open
+- For developers: `npm run gate` runs lint, tests, build, browser tests and security scans
+
+What is still open is in [KNOWN_ISSUES.md](./KNOWN_ISSUES.md).
+
+---
+
 ## [2.4.0] - 2025-12-04
 
 ### 📝 Presentation Management

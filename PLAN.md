@@ -8,7 +8,7 @@ Transform Showcase into the ultimate **visual storytelling platform** - not slid
 
 ---
 
-## ✅ Completed (v2.4.0 - Current)
+## ✅ Completed (v2.5.0 - Current)
 
 ### Core Foundation
 - [x] **React 19 Migration** - Complete rebuild from vanilla JS
@@ -47,6 +47,14 @@ Transform Showcase into the ultimate **visual storytelling platform** - not slid
 - [x] **Smart File Naming** - `showcase-name-YYYY-MM-DD-hh-mm-ss` format
 - [x] **Animation Speed Controls** - Configurable for cards and groups
 - [x] **Complete Settings Export** - Zoom, pan, animations, all preferences
+
+### Presentation Mode & Reliability (v2.5)
+- [x] **Presentation Mode** - Scenes, camera moves, keyboard, presenter window with notes, next scene and timer
+- [x] **Groups** - Card order by drag, hidden groups, time per card
+- [x] **Your work is kept** - Saving, loading, import and export made reliable (file format v2.2)
+- [x] **Tests and release gate** - `npm run gate`
+
+Open problems are in [KNOWN_ISSUES.md](./KNOWN_ISSUES.md).
 
 ---
 
@@ -872,7 +880,7 @@ export const getMotionProps = (prefersReducedMotion) => ({
 | Advanced Text | HIGH | MEDIUM | HIGH | 1.2 | Pending |
 | Grouping (Selection-based) | HIGH | HIGH | HIGH | 3.1 | Pending |
 | Layers Panel | HIGH | MEDIUM | HIGH | 3.2 | Pending |
-| Presentation Mode | HIGH | HIGH | VERY HIGH | 4.1 | Pending |
+| Presentation Mode | HIGH | HIGH | VERY HIGH | 4.1 | ✅ Done (v2.5) |
 
 ---
 
@@ -889,8 +897,8 @@ export const getMotionProps = (prefersReducedMotion) => ({
 
 ---
 
-**Current Version:** 2.4.0
-**File Format Version:** 2.1
+**Current Version:** 2.5.0
+**File Format Version:** 2.2
 **Next Review:** After Phase 1 completion
-**Last Updated:** December 4, 2025
+**Last Updated:** December 29, 2026
 **Maintained by:** Yassine Boumiza & AI Development Team

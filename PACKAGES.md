@@ -1,146 +1,56 @@
 # Showcase - Package Dependencies
 
-> Last updated: December 4, 2025
+> Last updated: December 29, 2026 (v2.5.0)
 
-This document provides a comprehensive overview of all packages and libraries used by the Showcase presentation application.
+## Dependencies
 
-## Dependencies Overview
+| Library | Installed | Latest | What it is for |
+|---|---|---|---|
+| **@dnd-kit/core** | 6.3.1 | 6.3.1 | Drag and drop |
+| **file-saver** | 2.0.5 | 2.0.5 | Downloads a file where the browser has no save dialog |
+| **framer-motion** | 12.43.0 | 15.0.3 | Animations. Renamed `motion` by its makers, moving is optional |
+| **idb** | 8.0.4 | 8.0.4 | IndexedDB wrapper for storage |
+| **jszip** | 3.10.2 | 3.10.2 | ZIP files with videos |
+| **lodash.debounce** | 4.0.8 | 4.0.8 | Delays the autosave until changes settle |
+| **react** | 19.3.1 | 19.3.1 | User interface |
+| **react-dom** | 19.3.1 | 19.3.1 | Must match react |
+| **zustand** | 5.1.1 | 5.1.1 | State |
 
-| Library | Installed Version | Latest Version | Status | Comments |
-|---------|------------------|----------------|--------|----------|
-| **@dnd-kit/core** | 6.3.1 | 6.3.1 | ✅ Up to date | Drag and drop framework. Stable - no breaking changes. A new `@dnd-kit/react` package exists for future migration but is not required. |
-| **@dnd-kit/utilities** | 3.2.2 | 3.2.2 | ✅ Up to date | Utility functions for @dnd-kit. Stable. |
-| **file-saver** | 2.0.5 | 2.0.5 | ✅ Up to date | Browser file saving utility. Mature, stable package - no changes expected. |
-| **framer-motion** | 12.23.25 | 12.23.25 | ✅ Up to date | Animation library. Consider future migration to `motion` package (renamed from framer-motion). |
-| **idb** | 8.0.3 | 8.0.3 | ✅ Up to date | IndexedDB wrapper for storage. Stable. |
-| **jszip** | 3.10.1 | 3.10.1 | ✅ Up to date | ZIP file creation for exports. Stable, mature package. |
-| **lodash.debounce** | 4.0.8 | 4.0.8 | ✅ Up to date | Debounce utility function. Stable - no updates expected (lodash is feature-complete). |
-| **lodash.throttle** | 4.1.1 | 4.1.1 | ✅ Up to date | Throttle utility function. Stable - no updates expected. |
-| **react** | 19.2.1 | 19.2.1 | ✅ Up to date | UI component library. React 19 is stable. |
-| **react-dom** | 19.2.1 | 19.2.1 | ✅ Up to date | React DOM renderer. Must match react version. |
-| **zustand** | 5.0.9 | 5.0.9 | ✅ Up to date | Lightweight state management. Zustand v5 is stable. |
+## Development
 
-## Dev Dependencies
+| Library | Installed | Latest | What it is for |
+|---|---|---|---|
+| **@axe-core/playwright** | 4.14.1 | 4.14.1 | Accessibility checks in the browser tests |
+| **@eslint/js** | 10.0.1 | 10.0.1 | Lint rules |
+| **@playwright/test** | 1.66.1 | 1.66.1 | Browser tests |
+| **@vitejs/plugin-react** | 5.2.0 | 6.4.0 | React support for Vite |
+| **eslint** | 10.17.0 | 10.17.0 | Lint |
+| **eslint-plugin-react-hooks** | 7.1.1 | 7.1.1 | Lint rules for hooks |
+| **fake-indexeddb** | 6.2.9 | 6.2.9 | Browser storage in unit tests |
+| **fast-check** | 5.0.1 | 5.0.1 | Tests with generated input |
+| **globals** | 17.15.1 | 17.15.1 | Names ESLint should know |
+| **jsdom** | 31.3.0 | 31.3.0 | A browser page in unit tests |
+| **knip** | 6.59.0 | 6.59.0 | Finds unused code and packages |
+| **vite** | 7.3.8 | 8.4.6 | Development server and build |
+| **vitest** | 5.1.2 | 5.1.2 | Unit tests |
 
-| Library | Installed Version | Latest Version | Status | Comments |
-|---------|------------------|----------------|--------|----------|
-| **@vitejs/plugin-react** | 5.1.1 | 5.1.1 | ✅ Up to date | React support for Vite. Enables JSX transform and Fast Refresh. |
-| **vite** | 7.2.6 | 7.2.6 | ✅ Up to date | Development server and build tool. Vite 7 is stable. |
+The gate also needs these tools on the machine: gitleaks, Trivy, Semgrep and ShellCheck.
 
-## Update Summary
+## Waiting
 
-### All Packages Up to Date
+New major versions, each to be taken on its own with a full gate: @vitejs/plugin-react 6.4.0, framer-motion 15.0.3, vite 8.4.6. Vite and its React plugin go together.
 
-All dependencies are currently at their latest versions. No updates required.
+Removed in v2.5.0, as nothing used them: `@dnd-kit/utilities`, `lodash.throttle`.
 
-### Packages at Latest Version
-- @dnd-kit/core
-- @dnd-kit/utilities
-- @vitejs/plugin-react
-- file-saver
-- framer-motion
-- idb
-- jszip
-- lodash.debounce
-- lodash.throttle
-- react
-- react-dom
-- vite
-- zustand
+## Security
 
-## Package Details
+`npm run gate` checks every package, development ones included, with Trivy.
 
-### Core Framework
-
-#### React 19.x
-- **Purpose**: UI component library
-- **Notes**: React 19 introduced concurrent features, automatic batching, and `use()` hook
-- **Migration**: Already on v19 - fully compatible with all dependencies
-
-#### Zustand 5.x
-- **Purpose**: Lightweight state management
-- **Notes**: v5 introduced improved TypeScript support and middleware improvements
-- **Migration**: Already on v5 - stable API
-
-### Animation & Interaction
-
-#### Framer Motion 12.x (motion)
-- **Purpose**: Animation library for React
-- **Notes**:
-  - Package was renamed from `framer-motion` to `motion`
-  - v12 has no breaking changes for React users
-  - Gesture callbacks API slightly changed but backward compatible
-- **Future**: Consider migrating to `motion` package name (optional)
-
-#### @dnd-kit/core 6.x
-- **Purpose**: Drag and drop functionality
-- **Notes**:
-  - v6.3.1 added `Tab` key to end drag operations
-  - v6.3.0 added `onDragPending` and `onDragAbort` events
-- **Future**: A new `@dnd-kit/react` package exists but migration is optional
-
-### Storage & Export
-
-#### idb 8.x
-- **Purpose**: IndexedDB wrapper for persistent storage
-- **Notes**: Promise-based API for browser storage
-
-#### jszip 3.x
-- **Purpose**: Create ZIP archives for project export
-- **Notes**: Used for bundling presentations with external video files
-
-#### file-saver 2.x
-- **Purpose**: Browser file download API
-- **Notes**: Cross-browser file saving without server
-
-### Build Tools
-
-#### Vite 7.x
-- **Purpose**: Development server and build tool
-- **Notes**:
-  - Fast HMR (Hot Module Replacement)
-  - Native ESM support
-  - Rollup-based production builds
-
-#### @vitejs/plugin-react 5.x
-- **Purpose**: React support for Vite
-- **Notes**: Enables JSX transform and Fast Refresh
-
-## Security Considerations
-
-All dependencies are:
-- ✅ Actively maintained
-- ✅ No known security vulnerabilities
-- ✅ From trusted sources (npm verified publishers)
-
-Run `npm audit` periodically to check for security advisories.
-
-## Upgrade Commands
+## Commands
 
 ```bash
-# Update all patch versions (safe)
-npm update
-
-# Check for outdated packages
-npm outdated
-
-# Security audit
-npm audit
-
-# Fix security issues automatically
-npm audit fix
+npm outdated    # what has a newer version
+npm update      # update within the ranges of package.json
+npm audit       # known vulnerabilities
+npm run gate    # every check before a release
 ```
-
-## Notes for Future Updates
-
-1. **@dnd-kit/react migration**: The dnd-kit team is working on a new React-specific package. Monitor for stable release before migrating.
-
-2. **motion package migration**: Consider renaming import from `framer-motion` to `motion` when convenient (not required, just a rename).
-
-3. **React 20**: No release date announced. React 19 will be supported long-term.
-
-4. **Vite 8**: Monitor for release notes. Major versions may require config changes.
-
----
-
-*Generated by Claude Code - Updated December 4, 2025*

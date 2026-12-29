@@ -2,7 +2,7 @@
 
 > Transform your ideas into stunning visual presentations with drag-and-drop simplicity and professional polish.
 
-![Version](https://img.shields.io/badge/version-2.4.0-blue.svg)
+![Version](https://img.shields.io/badge/version-2.5.0-blue.svg)
 ![React](https://img.shields.io/badge/React-19-61dafb.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
@@ -179,6 +179,25 @@ Click the **🎨 button** (positioned to the left of the minimap) in the bottom-
 - Click/drag inside minimap to jump to any area
 - Automatically scales with zoom level
 
+### 🎬 Presenting
+
+1. Pan and zoom to what you want to show first
+2. Click **Present** in the toolbar, then **Add this view**. Repeat for each stop on your path
+3. Name the scenes and add notes. The audience does not see them, but exported files include them
+4. Click **▶ Present**
+
+| Key | What it does |
+|-----|--------------|
+| `→` `↓` `Space` `Enter` `Page Down` | Next scene |
+| `←` `↑` `Backspace` `Page Up` | Previous scene |
+| `Home` / `End` / `1` to `9` | First, last or that scene |
+| `O` | Whole board |
+| `N` | Presenter window: notes, next scene and timer |
+| `Esc` | Close an open card, or end |
+
+A click on a card opens it, a click beside it goes to the next scene. A scene is a part of the board, so it fits any
+screen or projector. Move the presenter window to your own screen, then click **Show notes**.
+
 ### 💾 Saving & Loading
 
 #### Presentation Name
@@ -188,25 +207,26 @@ Click the **🎨 button** (positioned to the left of the minimap) in the bottom-
 - Name is used in filename when exporting
 
 #### Auto-Save
-Your work is **automatically saved** every second to your browser's storage (IndexedDB). No "Save" button needed—just create!
+Your work is **automatically saved** every second to your browser's storage (IndexedDB). No "Save" button needed—just create! Use one tab per presentation: when another tab has newer work, the older one stops saving and says so.
 
 #### Manual Export Options
 
 | Button | Format | What's Included | Best For |
 |--------|--------|-----------------|----------|
-| 💾 **Save** | JSON | All settings & embedded images | Sharing & backup |
-| 📦 **Export** | ZIP | Complete package with videos | Large presentations |
+| 💾 **Save** | JSON | Everything in one file, up to about 450 MB | Sharing & backup |
+| 📦 **Export** | ZIP | Everything, with the videos as separate files, up to about 1 GB | Large presentations |
 | 📂 **Load** | JSON/ZIP | Everything restored | Continuing previous work |
 
 #### File Naming Convention
 Files are saved as: `showcase-presentationName-YYYY-MM-DD-hh-mm-ss.json`
 - Example: `showcase-my-portfolio-2025-12-04-15-30-45.json`
 
-**Export includes (File Format v2.1):**
+**Export includes (File Format v2.2):**
 - Project name and metadata
 - All cards with positions and sizes
 - All text fields with content, fonts, sizes, and colors
-- Groups with all settings (expanded/collapsed state, styles)
+- Groups with all settings (card order, hidden or shown, expanded/collapsed state, styles)
+- Scenes with their names and notes
 - Background settings (color/gradient/image with opacity and blur)
 - Canvas state (zoom level, pan position)
 - Layout configuration and guide customizations
@@ -229,7 +249,14 @@ Showcase uses a sophisticated layering system for optimal visual hierarchy:
 
 This ensures your content is always sharp and visible, even with blur effects!
 
-### Keyboard Shortcuts (Coming Soon)
+### Keyboard Shortcuts
+- `Ctrl + S` - Save, `Ctrl + Shift + S` - Save as
+- `Ctrl + O` - Load
+- `Ctrl + E` - Export ZIP
+- `←` `→` `Esc` - Browse a group in the full view of a card
+- While presenting: see [Presenting](#-presenting)
+
+**Coming soon:**
 - `Ctrl/Cmd + Z` - Undo
 - `Ctrl/Cmd + Y` - Redo
 - `Space + Drag` - Pan canvas
@@ -291,6 +318,8 @@ showcase/
 │   │   ├── LayoutGuides.jsx   # Visual layout helpers
 │   │   ├── LayoutCustomizationMenu.jsx
 │   │   ├── BackgroundMenu.jsx # Background settings panel
+│   │   ├── ScenesPanel.jsx    # Scenes of a presentation
+│   │   ├── PresentationMode.jsx # Presenting, with PresenterView.jsx
 │   │   └── ...                # More components
 │   │
 │   ├── 📁 store/
@@ -298,12 +327,17 @@ showcase/
 │   │
 │   ├── 📁 utils/
 │   │   ├── storage.js         # IndexedDB operations
+│   │   ├── presentation.js    # The saved format, checked on reading
+│   │   ├── camera.js          # Scenes and what is in view
+│   │   ├── groups.js          # Card order and timing
 │   │   └── export.js          # Import/export utilities
 │   │
 │   ├── App.jsx                # Main application
 │   ├── App.css                # Global styles
 │   └── main.jsx               # Entry point
 │
+├── test/                      # Unit and browser tests
+├── scripts/gate.sh            # Every check before a release
 ├── index.html                 # HTML template
 ├── vite.config.js            # Vite configuration
 ├── package.json              # Dependencies
@@ -327,9 +361,9 @@ Showcase is built with cutting-edge web technologies for maximum performance:
 - **CSS Transforms** - GPU-optimized rendering
 
 ### Storage & Data
-- **IndexedDB (idb)** - Unlimited browser storage
+- **IndexedDB (idb)** - Browser storage for boards and videos
 - **JSZip** - Client-side ZIP creation
-- **Lodash** - Throttle/debounce utilities
+- **Lodash** - Debounce for autosave
 
 ### Why This Stack?
 
@@ -410,6 +444,9 @@ This shouldn't happen! If it does:
 ## 🗺️ Roadmap
 
 ### Recently Added ✅
+- [x] 🎭 **Presentation Mode** - Scenes, camera moves, presenter window with notes and timer (v2.5)
+- [x] 📑 **Group order, hiding and timing** (v2.5)
+- [x] 🛡️ **Safer saving, loading and exporting** (v2.5)
 - [x] 📝 **Editable Presentation Name** - Rename directly in toolbar (v2.4)
 - [x] 🖥️ **Fullscreen Presentation Mode** - Clean view with centered title (v2.4)
 - [x] 💾 **Enhanced Save System** - All settings now exported (v2.4)
@@ -436,7 +473,6 @@ This shouldn't happen! If it does:
 - [ ] 🔄 Undo/Redo functionality
 - [ ] 🎨 Text background/border options
 - [ ] ✏️ Drawing tools & annotations
-- [ ] 🎭 Presentation mode with transitions
 - [ ] ⌨️ Full keyboard shortcut support
 - [ ] 📱 Touch gesture support (pinch, swipe)
 
@@ -509,6 +545,8 @@ We welcome contributions! Here's how:
 3. **Commit** changes (`git commit -m 'Add amazing feature'`)
 4. **Push** to branch (`git push origin feature/amazing-feature`)
 5. **Open** a Pull Request
+
+Before a pull request, run `npm run gate`. What is open is in [KNOWN_ISSUES.md](./KNOWN_ISSUES.md).
 
 ### Contribution Ideas
 - 🐛 Bug fixes

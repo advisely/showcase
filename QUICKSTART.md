@@ -24,6 +24,7 @@ That's it!
 6. **Try Layouts** - Click Circle, Curve, Grid, or Line buttons
 7. **Create Groups** - Organize cards into Parts, Chapters, or Sections
 8. **Customize** - Change background color or add background image
+9. **Present** - Click "Present", add the views to show, then "▶ Present"
 
 ## Key Features
 
@@ -33,11 +34,15 @@ That's it!
 - Press **Escape** to cancel changes
 - Name appears in exported filenames
 
+### Presentation Mode
+- Click **Present** in the toolbar to open the scenes
+- **Add this view** keeps what is on screen as a scene, with a name and notes
+- **▶ Present** starts: arrows or a click to move on, `O` for the whole board, `Esc` to end
+- Press `N` for the presenter window with notes, next scene and timer
+
 ### Fullscreen Mode
-- Click the fullscreen button to enter presentation mode
+- Click the fullscreen button to edit with more room
 - All buttons hidden except exit button
-- Title centered in toolbar
-- Perfect for presenting to audiences
 
 ### Drag & Drop
 - **Drag to move** - Click and drag any card or text field
@@ -57,6 +62,9 @@ That's it!
 - **Thumbnail View** - Collapsed groups show card thumbnails
 - **Expand View** - Double-click to expand and see full cards
 - **Navigate** - Use arrows in fullscreen to browse group cards
+- **Reorder** - Drag a thumbnail onto another one
+- **Hide** - Click × on a group, and the eye in the sidebar to show it again
+- **Time** - Set the time per card in the sidebar, each group shows its total
 
 ### Zoom & Pan
 - **Zoom In/Out** - Use buttons on the left sidebar
@@ -65,7 +73,7 @@ That's it!
 
 ### Save & Load
 - **Auto-Save** - Changes save automatically after 1 second
-- **Export JSON** - Click Save button (all settings included)
+- **Export JSON** - Click Save button (everything in one file)
 - **Export ZIP** - Click Export (hybrid: images embedded, videos external)
 - **Load** - Click Load and select a .json or .zip file
 - **File Naming** - `showcase-name-YYYY-MM-DD-hh-mm-ss.json`
@@ -81,11 +89,11 @@ That's it!
 
 **Pro Tip:** Use Groups to organize large presentations into logical sections
 
-**Pro Tip:** Use Fullscreen mode when presenting to hide all editing controls
+**Pro Tip:** A scene fits any screen, so you can prepare on a laptop and present on a projector
 
 **Pro Tip:** Export as ZIP for presentations with many videos (keeps file size small)
 
-**Pro Tip:** Your work auto-saves to IndexedDB - no more "quota exceeded" errors!
+**Pro Tip:** Your work auto-saves to IndexedDB. Export a file now and then as a backup
 
 ## Troubleshooting
 
@@ -106,4 +114,4 @@ Check the browser console (F12) for error messages.
 
 ---
 
-**Version 2.4.0** | **Happy presenting!**
+**Version 2.5.0** | **Happy presenting!**
