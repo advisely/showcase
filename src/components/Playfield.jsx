@@ -1,7 +1,6 @@
 import { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { DndContext, useSensor, useSensors, MouseSensor, TouchSensor, pointerWithin, rectIntersection } from '@dnd-kit/core';
-import throttle from 'lodash.throttle';
 import useStore from '../store/useStore';
 import Card from './Card';
 import GroupContainer from './GroupContainer';
@@ -361,9 +360,12 @@ const Playfield = () => {
   };
 
   // Sort groups by order for consistent z-index layering
+  // Filter out hidden groups - they don't appear on canvas but exist in sidebar
   // Expanded groups get higher z-index to appear on top
   // Selected group gets highest z-index among expanded groups
-  const sortedGroups = [...groups].sort((a, b) => a.order - b.order);
+  const sortedGroups = [...groups]
+    .filter(g => !g.hidden)
+    .sort((a, b) => a.order - b.order);
 
   // Calculate z-index for a group:
   // - Collapsed groups: 1-99 (based on order)
@@ -377,11 +379,12 @@ const Playfield = () => {
     return index + 1;
   };
 
-  // Filter cards: hide cards that are in non-expanded groups (they show as thumbnails inside the group)
+  // Filter cards: hide cards that are in non-expanded or hidden groups
   const visibleCards = cards.filter(card => {
     if (!card.groupId) return true; // Ungrouped cards are always visible
     const cardGroup = groups.find(g => g.id === card.groupId);
     if (!cardGroup) return true; // Show if group not found (orphaned card)
+    if (cardGroup.hidden) return false; // Hide cards in hidden groups
     return cardGroup.expanded === true; // Only show if explicitly expanded
   });
 

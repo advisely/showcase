@@ -37,24 +37,25 @@ Last update: **2026-12-29, v2.5.0 (in progress)**
 
 | Block | Risk | Simplify | Review | Security | Tests: happy | Tests: non-happy | Tests: edge | Mutation | Failure handling | Performance |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **Browser storage** `src/utils/storage.js` | High | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | n/a |
-| **Save and load** `src/store/useStore.js`: `saveToStorage`, `loadFromStorage`, `newPresentation`, `clearAll` | High | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | n/a |
-| **Import and export** `src/utils/export.js` | High | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | n/a |
-| **File and save UI** `src/components/FileMenu.jsx`, `SaveDialog.jsx`, `SaveMenu.jsx`, file handlers in `Toolbar.jsx` | High | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record |
-| **Startup** `src/App.jsx`: load and legacy migration | High | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | n/a |
+| **Presentation format** `src/utils/presentation.js` | High | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | Full, 2026-12-29, v2.5.0 | None on record | Full, 2026-12-29, v2.5.0 | n/a |
+| **Browser storage** `src/utils/storage.js` | High | Changed lines, 2026-12-29, v2.5.0; KI-006 open | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | Changed lines, 2026-12-29, v2.5.0 | n/a |
+| **Save and load** `src/store/useStore.js`: `saveToStorage`, `loadFromStorage`, `newPresentation`, `applyPresentation` | High | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0; KI-004 open | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | Changed lines, 2026-12-29, v2.5.0 | n/a |
+| **Import and export** `src/utils/export.js` | High | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0; KI-008, KI-010 open | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | Changed lines, 2026-12-29, v2.5.0 | n/a |
+| **File and save UI** `src/components/FileMenu.jsx`, `SaveDialog.jsx`, `SaveMenu.jsx`, file handlers in `Toolbar.jsx` | High | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | Changed lines, 2026-12-29, v2.5.0 | None on record |
+| **Startup** `src/App.jsx`: load and legacy migration | High | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | Changed lines, 2026-12-29, v2.5.0 | n/a |
 
 ## 2. Canvas
 
 | Block | Risk | Simplify | Review | Security | Tests: happy | Tests: non-happy | Tests: edge | Mutation | Failure handling | Performance |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **Card and text records** `src/store/useStore.js`: `addCard`, `reserveCardIds`, `updateCard`, `deleteCard`, `addTextField`, `updateTextField`, `deleteTextField` | High | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | n/a |
-| **Adding media** `src/components/OrientationModal.jsx` | High | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record |
-| **Card** `src/components/Card.jsx`, `CardSettings.jsx` | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record |
-| **Text** `src/components/TextField.jsx`, `ExpressionMenu.jsx` | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record |
+| **Card and text records** `src/store/useStore.js`: `addCard`, `updateCard`, `deleteCard`, `addTextField`, `updateTextField`, `deleteTextField` | High | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | n/a |
+| **Adding media** `src/components/OrientationModal.jsx` | High | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0; KI-009 open | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | Changed lines, 2026-12-29, v2.5.0 | None on record |
+| **Card** `src/components/Card.jsx`, `CardSettings.jsx` | Normal | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0; KI-001, KI-002, KI-005 open | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | None on record | None on record | None on record |
+| **Text** `src/components/TextField.jsx`, `ExpressionMenu.jsx` | Normal | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | None on record | None on record | None on record |
 | **Playfield** `src/components/Playfield.jsx` | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record |
-| **View and background** `src/components/VerticalToolbar.jsx`, `Minimap.jsx`, `BackgroundMenu.jsx`, and their store actions | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record |
-| **Layouts** `src/store/useStore.js`: `arrangeIn*`, `calculateOptimalCardSize`; `src/components/LayoutGuides.jsx`, `LayoutCustomizationMenu.jsx` | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record |
-| **Card placement** `src/utils/position.js` | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | n/a |
+| **View and background** `src/components/VerticalToolbar.jsx`, `Minimap.jsx`, `BackgroundMenu.jsx`, and their store actions | Normal | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | None on record | None on record | None on record |
+| **Layouts** `src/store/useStore.js`: `arrangeIn*`, `calculateOptimalCardSize`; `src/components/LayoutGuides.jsx`, `LayoutCustomizationMenu.jsx` | Normal | None on record | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | None on record | None on record | None on record | None on record |
+| **Card placement** `src/utils/position.js` | Normal | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0; KI-003 open | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | n/a |
 
 ## 3. Groups
 
@@ -77,7 +78,7 @@ Last update: **2026-12-29, v2.5.0 (in progress)**
 |---|---|---|---|---|---|---|---|---|---|---|
 | **Toolbar** `src/components/Toolbar.jsx` without the file handlers, `SettingsMenu.jsx` | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record |
 | **Notices and errors** `src/components/Toast.jsx`, `ErrorBoundary.jsx`; store: `setNotification` | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | n/a |
-| **Design tokens** `src/lib/theme.js`, `src/lib/animations.js` | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | n/a |
+| **Design tokens** `src/lib/theme.js`, `src/lib/animations.js` | Normal | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | None on record | None on record | None on record | n/a |
 
 ## Where a pass is owed
 

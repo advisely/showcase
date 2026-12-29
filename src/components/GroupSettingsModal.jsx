@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useStore from '../store/useStore';
-import { darkShadows, borderRadius, colors } from '../lib/theme';
+import { darkShadows, borderRadius } from '../lib/theme';
 import { modalOverlay, modalContent } from '../lib/animations';
 
 /**
@@ -17,6 +17,8 @@ const GroupSettingsModal = () => {
   const updateGroup = useStore(state => state.updateGroup);
   const groupColors = useStore(state => state.groupColors);
   const saveToStorage = useStore(state => state.saveToStorage);
+  const arrangeCardsInGroup = useStore(state => state.arrangeCardsInGroup);
+  const toggleGroupExpanded = useStore(state => state.toggleGroupExpanded);
 
   const group = groups.find(g => g.id === editingGroupId);
 
@@ -52,6 +54,7 @@ const GroupSettingsModal = () => {
   const handleApply = () => {
     if (!group) return;
 
+    // Update group settings
     updateGroup(group.id, {
       name: name.trim() || group.name,
       style: {
@@ -65,6 +68,16 @@ const GroupSettingsModal = () => {
       },
       innerLayout,
     });
+
+    // If layout changed to something other than 'free', expand group and arrange cards
+    if (innerLayout !== 'free' && innerLayout !== group.innerLayout) {
+      // Ensure the group is expanded so cards are visible for arrangement
+      if (!group.expanded) {
+        toggleGroupExpanded(group.id);
+      }
+      // Arrange cards according to the selected layout
+      arrangeCardsInGroup(group.id, innerLayout);
+    }
 
     saveToStorage();
     handleClose();
@@ -338,6 +351,7 @@ const GroupSettingsModal = () => {
                   border: showBoundary ? `2px ${boundaryStyle} ${color}` : 'none',
                   borderRadius: borderRadius.md,
                   overflow: 'hidden',
+                  minHeight: innerLayout === 'circle' ? 120 : 'auto',
                 }}>
                   {showHeader && (
                     <div style={{
@@ -350,46 +364,80 @@ const GroupSettingsModal = () => {
                       {name || 'Group Name'}
                     </div>
                   )}
-                  <div style={{ padding: 12, display: 'flex', gap: 8 }}>
+                  <div style={{
+                    padding: 12,
+                    display: 'flex',
+                    gap: 8,
+                    // Layout-specific styling for preview
+                    ...(innerLayout === 'grid' && {
+                      flexWrap: 'wrap',
+                      justifyContent: 'flex-start',
+                    }),
+                    ...(innerLayout === 'line' && {
+                      flexDirection: 'row',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                    }),
+                    ...(innerLayout === 'circle' && {
+                      position: 'relative',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      minHeight: 80,
+                    }),
+                    ...(innerLayout === 'free' && {
+                      flexDirection: 'row',
+                    }),
+                  }}>
                     {/* Mini cards */}
-                    {[1, 2, 3].map((i) => (
-                      <div
-                        key={i}
-                        style={{
-                          width: 40,
-                          height: 30,
-                          backgroundColor: '#3a3a3a',
-                          borderRadius: 4,
-                          position: 'relative',
-                          border: cardIndicator === 'border' ? `2px solid ${color}` : 'none',
-                          background: cardIndicator === 'tint' ? `linear-gradient(${color}22, ${color}22), #3a3a3a` : '#3a3a3a',
-                        }}
-                      >
-                        {cardIndicator === 'dot' && (
-                          <div style={{
-                            position: 'absolute',
-                            top: 2,
-                            right: 2,
-                            width: 6,
-                            height: 6,
-                            borderRadius: '50%',
-                            backgroundColor: color,
-                          }} />
-                        )}
-                        {cardIndicator === 'banner' && (
-                          <div style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            height: 4,
-                            backgroundColor: color,
-                            borderTopLeftRadius: 4,
-                            borderTopRightRadius: 4,
-                          }} />
-                        )}
-                      </div>
-                    ))}
+                    {[0, 1, 2, 3].map((i) => {
+                      // Circle layout positioning
+                      const circleStyle = innerLayout === 'circle' ? {
+                        position: 'absolute',
+                        left: `calc(50% + ${Math.cos((i / 4) * Math.PI * 2 - Math.PI / 2) * 35}px - 15px)`,
+                        top: `calc(50% + ${Math.sin((i / 4) * Math.PI * 2 - Math.PI / 2) * 35}px - 12px)`,
+                      } : {};
+
+                      return (
+                        <div
+                          key={i}
+                          style={{
+                            width: innerLayout === 'circle' ? 30 : 40,
+                            height: innerLayout === 'circle' ? 24 : 30,
+                            backgroundColor: '#3a3a3a',
+                            borderRadius: 4,
+                            position: innerLayout === 'circle' ? 'absolute' : 'relative',
+                            border: cardIndicator === 'border' ? `2px solid ${color}` : 'none',
+                            background: cardIndicator === 'tint' ? `linear-gradient(${color}22, ${color}22), #3a3a3a` : '#3a3a3a',
+                            flexShrink: 0,
+                            ...circleStyle,
+                          }}
+                        >
+                          {cardIndicator === 'dot' && (
+                            <div style={{
+                              position: 'absolute',
+                              top: 2,
+                              right: 2,
+                              width: 6,
+                              height: 6,
+                              borderRadius: '50%',
+                              backgroundColor: color,
+                            }} />
+                          )}
+                          {cardIndicator === 'banner' && (
+                            <div style={{
+                              position: 'absolute',
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              height: 4,
+                              backgroundColor: color,
+                              borderTopLeftRadius: 4,
+                              borderTopRightRadius: 4,
+                            }} />
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

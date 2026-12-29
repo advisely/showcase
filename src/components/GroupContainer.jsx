@@ -5,6 +5,13 @@ import useStore from '../store/useStore';
 import { darkShadows, borderRadius } from '../lib/theme';
 import { springTransition } from '../lib/animations';
 
+// Helper to format seconds to mm:ss
+const formatDuration = (totalSeconds) => {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+};
+
 // Animation helpers - create transitions based on speed multiplier
 const getExpandCollapseTransition = (speed = 1) => ({
   type: 'spring',
@@ -75,13 +82,85 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
   const zoomLevel = useStore(state => state.zoomLevel);
   const groupSettings = useStore(state => state.groupSettings);
   const cards = useStore(state => state.cards);
+  const isFullscreenMode = useStore(state => state.isFullscreenMode);
 
-  // Use useMemo to compute filtered cards - properly triggers re-render when cards array changes
-  // This ensures the component updates when cards are added/removed from the group
-  const groupCards = useMemo(
-    () => cards.filter(c => c.groupId === group.id),
+  // Local state for drag reordering within the group
+  const [draggedCardIndex, setDraggedCardIndex] = useState(null);
+  const [dragOverCardIndex, setDragOverCardIndex] = useState(null);
+
+  // Read cardOrder directly from store to avoid stale prop issues during rapid updates
+  const groups = useStore(state => state.groups);
+  const currentGroup = groups.find(g => g.id === group.id);
+  const storedCardOrder = currentGroup?.cardOrder || [];
+  const cardOrderUpdatedAt = currentGroup?.cardOrderUpdatedAt;
+
+  // Get cards for this group
+  const groupCardsFiltered = useMemo(() =>
+    cards.filter(c => c.groupId === group.id),
     [cards, group.id]
   );
+
+  // Track if we've already synced this group to prevent infinite loops
+  const syncedRef = useRef(false);
+
+  // Sync cardOrder when it's missing cards or out of sync
+  // This ensures all cards in the group are represented in cardOrder
+  useEffect(() => {
+    if (groupCardsFiltered.length === 0) return;
+
+    const currentCardIds = groupCardsFiltered.map(c => c.id);
+    const missingFromOrder = currentCardIds.filter(id => !storedCardOrder.includes(id));
+    const extraInOrder = storedCardOrder.filter(id => !currentCardIds.includes(id));
+
+    // Only sync if there are missing cards or stale entries, and we haven't synced yet
+    if ((missingFromOrder.length > 0 || extraInOrder.length > 0) && !syncedRef.current) {
+      syncedRef.current = true; // Mark as synced to prevent loop
+
+      // Build synced order: keep existing order for valid cards, append missing cards (sorted by timestamp)
+      const validExisting = storedCardOrder.filter(id => currentCardIds.includes(id));
+      const missingCards = groupCardsFiltered
+        .filter(c => missingFromOrder.includes(c.id))
+        .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
+        .map(c => c.id);
+
+      const syncedOrder = [...validExisting, ...missingCards];
+
+      updateGroup(group.id, {
+        cardOrder: syncedOrder,
+        cardOrderUpdatedAt: Date.now()
+      });
+
+      // Also save to storage
+      saveToStorage();
+    } else if (missingFromOrder.length === 0 && extraInOrder.length === 0) {
+      // Reset sync flag when cardOrder is in sync (allows future syncs if cards change)
+      syncedRef.current = false;
+    }
+  }, [group.id, storedCardOrder, groupCardsFiltered, updateGroup, saveToStorage]);
+
+  // Use useMemo to compute sorted cards
+  // Cards are sorted by the group's cardOrder for persistent ordering
+  const { groupCards, effectiveCardOrder } = useMemo(() => {
+    const currentCardIds = groupCardsFiltered.map(c => c.id);
+
+    // Build effective cardOrder: stored order + any missing cards appended
+    const validExisting = storedCardOrder.filter(id => currentCardIds.includes(id));
+    const missingCards = groupCardsFiltered
+      .filter(c => !storedCardOrder.includes(c.id))
+      .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
+      .map(c => c.id);
+
+    const cardOrder = [...validExisting, ...missingCards];
+
+    // Sort by cardOrder - all cards should now be in cardOrder
+    const sorted = [...groupCardsFiltered].sort((a, b) => {
+      const indexA = cardOrder.indexOf(a.id);
+      const indexB = cardOrder.indexOf(b.id);
+      return indexA - indexB;
+    });
+
+    return { groupCards: sorted, effectiveCardOrder: cardOrder };
+  }, [groupCardsFiltered, storedCardOrder, cardOrderUpdatedAt]);
   const cardCount = groupCards.length;
 
   const isSelected = selectedGroupId === group.id;
@@ -278,6 +357,14 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
     saveToStorage();
   };
 
+  // Hide group from canvas (not delete - group still exists in sidebar)
+  const handleHide = (e) => {
+    e.stopPropagation();
+    updateGroup(group.id, { hidden: true });
+    saveToStorage();
+  };
+
+  // Actually delete the group (accessible from sidebar or settings)
   const handleDelete = (e) => {
     e.stopPropagation();
     if (cardCount > 0) {
@@ -504,8 +591,8 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
               −
             </button>
             <button
-              onClick={handleDelete}
-              title="Delete"
+              onClick={handleHide}
+              title="Hide from canvas"
               style={headerButtonStyle}
             >
               ×
@@ -515,11 +602,35 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
       )}
 
       {/* Animated content area */}
-      <AnimatePresence mode="wait">
-        {/* Thumbnail grid when not expanded */}
+      <AnimatePresence mode="sync">
+        {/* Empty state - drop zone placeholder */}
+        {!isExpanded && cardCount === 0 && (
+          <motion.div
+            key="empty-state"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={handleBodyClick}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              height: style.showHeader ? 'calc(100% - 40px)' : '100%',
+              minHeight: 100,
+              color: isOver ? style.color : '#666',
+              fontSize: 13,
+              cursor: 'pointer',
+              transition: 'color 0.2s',
+            }}
+          >
+            {isOver ? '📥 Drop here!' : 'Drop cards here'}
+          </motion.div>
+        )}
+
+        {/* Thumbnail grid when not expanded and has cards */}
         {!isExpanded && cardCount > 0 && (
           <motion.div
-            key="thumbnail-grid"
+            key={`thumbnail-grid-${cardCount}`}
             variants={getThumbnailGridVariants(groupSettings?.animationSpeed || 1)}
             initial="hidden"
             animate="visible"
@@ -535,17 +646,68 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
               cursor: 'pointer',
             }}
           >
-            {groupCards.map((card) => (
+            {groupCards.map((card, index) => (
               <motion.div
                 key={card.id}
                 variants={getThumbnailCardVariants(groupSettings?.animationSpeed || 1)}
+                draggable
+                onDragStart={(e) => {
+                  e.stopPropagation();
+                  setDraggedCardIndex(index);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', index.toString());
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverCardIndex !== index) {
+                    setDragOverCardIndex(index);
+                  }
+                }}
+                onDragLeave={(e) => {
+                  e.stopPropagation();
+                  setDragOverCardIndex(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const fromIndex = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                  if (fromIndex !== index && fromIndex >= 0 && fromIndex < effectiveCardOrder.length) {
+                    // Use effectiveCardOrder (our computed/displayed order) instead of relying on store's potentially empty cardOrder
+                    const newOrder = [...effectiveCardOrder];
+                    const [movedId] = newOrder.splice(fromIndex, 1);
+                    newOrder.splice(index, 0, movedId);
+
+                    // Update group with new cardOrder directly
+                    updateGroup(group.id, {
+                      cardOrder: newOrder,
+                      cardOrderUpdatedAt: Date.now()
+                    });
+
+                    // Force immediate save to persist card order
+                    saveToStorage();
+                    if (saveToStorage.flush) {
+                      saveToStorage.flush();
+                    }
+                  }
+                  setDraggedCardIndex(null);
+                  setDragOverCardIndex(null);
+                }}
+                onDragEnd={() => {
+                  setDraggedCardIndex(null);
+                  setDragOverCardIndex(null);
+                }}
                 style={{
                   width: '100%',
                   aspectRatio: card.orientation === 'landscape' ? '3/2' : '2/3',
                   borderRadius: borderRadius.sm,
                   overflow: 'hidden',
                   backgroundColor: '#1a1a1a',
-                  boxShadow: darkShadows.sm,
+                  boxShadow: dragOverCardIndex === index ? `0 0 0 2px ${style.color}` : darkShadows.sm,
+                  opacity: draggedCardIndex === index ? 0.5 : 1,
+                  cursor: 'grab',
+                  transition: 'box-shadow 0.2s, opacity 0.2s',
                 }}
                 whileHover={{ scale: 1.05, boxShadow: darkShadows.md }}
                 transition={{ type: 'spring', stiffness: 400 * (groupSettings?.animationSpeed || 1), damping: 25 }}
@@ -567,10 +729,12 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
                   <img
                     src={card.mediaSrc}
                     alt=""
+                    draggable={false}
                     style={{
                       width: '100%',
                       height: '100%',
                       objectFit: 'cover',
+                      pointerEvents: 'none',
                     }}
                   />
                 )}
@@ -632,6 +796,30 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
           <button onClick={() => handleArrangeCards('grid')} style={layoutButtonStyle} title="Grid">⊞</button>
           <button onClick={() => handleArrangeCards('line')} style={layoutButtonStyle} title="Line">═</button>
           <button onClick={() => handleArrangeCards('circle')} style={layoutButtonStyle} title="Circle">○</button>
+        </div>
+      )}
+
+      {/* Total Duration Display - hidden in fullscreen mode */}
+      {!isFullscreenMode && cardCount > 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 4,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: 'rgba(0, 0, 0, 0.6)',
+            backdropFilter: 'blur(4px)',
+            WebkitBackdropFilter: 'blur(4px)',
+            padding: '3px 10px',
+            borderRadius: borderRadius.sm,
+            color: 'rgba(255, 255, 255, 0.8)',
+            fontSize: 11,
+            fontWeight: 500,
+            whiteSpace: 'nowrap',
+            pointerEvents: 'none',
+          }}
+        >
+          Total: {formatDuration(cardCount * groupSettings.durationPerCard)}
         </div>
       )}
 

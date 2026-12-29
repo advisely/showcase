@@ -2,7 +2,25 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import useStore from '../store/useStore';
 import { darkShadows, borderRadius, colors } from '../lib/theme';
-import { fadeInLeft, staggerContainer, staggerItem, springTransition } from '../lib/animations';
+import { fadeInLeft, staggerContainer, staggerItem } from '../lib/animations';
+
+// Helper to format seconds to mm:ss
+const formatDuration = (totalSeconds) => {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+};
+
+// Helper to parse mm:ss to seconds
+const parseDuration = (str) => {
+  const parts = str.split(':');
+  if (parts.length === 2) {
+    const minutes = parseInt(parts[0], 10) || 0;
+    const seconds = parseInt(parts[1], 10) || 0;
+    return minutes * 60 + seconds;
+  }
+  return 60; // Default to 1 minute
+};
 
 /**
  * GroupsPanel - Sidebar for managing groups (Parts, Chapters, Sections, etc.)
@@ -11,17 +29,22 @@ import { fadeInLeft, staggerContainer, staggerItem, springTransition } from '../
 const GroupsPanel = () => {
   const [isAddingGroup, setIsAddingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
+  const [durationInput, setDurationInput] = useState('');
 
   const groups = useStore(state => state.groups);
   const cards = useStore(state => state.cards);
   const groupsPanelOpen = useStore(state => state.groupsPanelOpen);
   const setGroupsPanelOpen = useStore(state => state.setGroupsPanelOpen);
   const addGroup = useStore(state => state.addGroup);
+  const updateGroup = useStore(state => state.updateGroup);
+  const deleteGroup = useStore(state => state.deleteGroup);
   const selectedGroupId = useStore(state => state.selectedGroupId);
   const setSelectedGroupId = useStore(state => state.setSelectedGroupId);
   const panToGroup = useStore(state => state.panToGroup);
   const reorderGroups = useStore(state => state.reorderGroups);
   const saveToStorage = useStore(state => state.saveToStorage);
+  const groupSettings = useStore(state => state.groupSettings);
+  const setGroupSettings = useStore(state => state.setGroupSettings);
 
   // Count cards per group
   const getCardCount = (groupId) => {
@@ -48,9 +71,32 @@ const GroupsPanel = () => {
     }
   };
 
-  const handleGroupClick = (groupId) => {
-    setSelectedGroupId(groupId);
-    panToGroup(groupId);
+  const handleGroupClick = (group) => {
+    // If group is hidden, unhide it first then pan to it
+    if (group.hidden) {
+      updateGroup(group.id, { hidden: false });
+      saveToStorage();
+    }
+    setSelectedGroupId(group.id);
+    panToGroup(group.id);
+  };
+
+  const handleToggleVisibility = (e, groupId, currentlyHidden) => {
+    e.stopPropagation();
+    updateGroup(groupId, { hidden: !currentlyHidden });
+    saveToStorage();
+  };
+
+  const handleDeleteGroup = (e, group) => {
+    e.stopPropagation();
+    const cardCount = getCardCount(group.id);
+    if (cardCount > 0) {
+      if (!confirm(`Delete "${group.name}"? ${cardCount} cards will become ungrouped.`)) {
+        return;
+      }
+    }
+    deleteGroup(group.id);
+    saveToStorage();
   };
 
   const handleDragStart = (e, index) => {
@@ -244,7 +290,7 @@ const GroupsPanel = () => {
                     onDragStart={(e) => handleDragStart(e, index)}
                     onDragOver={handleDragOver}
                     onDrop={(e) => handleDrop(e, index)}
-                    onClick={() => handleGroupClick(group.id)}
+                    onClick={() => handleGroupClick(group)}
                     whileHover={{ backgroundColor: '#2a2a2a' }}
                     style={{
                       display: 'flex',
@@ -256,6 +302,7 @@ const GroupsPanel = () => {
                       backgroundColor: selectedGroupId === group.id ? '#3a3a3a' : 'transparent',
                       border: selectedGroupId === group.id ? `1px solid ${group.style.color}` : '1px solid transparent',
                       transition: 'background-color 0.2s, border 0.2s',
+                      opacity: group.hidden ? 0.5 : 1,
                     }}
                   >
                     {/* Drag handle */}
@@ -274,7 +321,7 @@ const GroupsPanel = () => {
                     {/* Name */}
                     <span style={{
                       flex: 1,
-                      color: '#e0e0e0',
+                      color: group.hidden ? '#888' : '#e0e0e0',
                       fontSize: 14,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -290,9 +337,44 @@ const GroupsPanel = () => {
                       padding: '2px 8px',
                       borderRadius: 10,
                       fontSize: 12,
+                      marginRight: 8,
                     }}>
                       {getCardCount(group.id)}
                     </span>
+
+                    {/* Visibility toggle */}
+                    <button
+                      onClick={(e) => handleToggleVisibility(e, group.id, group.hidden)}
+                      title={group.hidden ? 'Show on canvas' : 'Hide from canvas'}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        padding: '2px 4px',
+                        cursor: 'pointer',
+                        fontSize: 14,
+                        color: group.hidden ? '#666' : '#888',
+                        opacity: 0.7,
+                      }}
+                    >
+                      {group.hidden ? '👁️‍🗨️' : '👁️'}
+                    </button>
+
+                    {/* Delete button */}
+                    <button
+                      onClick={(e) => handleDeleteGroup(e, group)}
+                      title="Delete group"
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        padding: '2px 4px',
+                        cursor: 'pointer',
+                        fontSize: 12,
+                        color: '#666',
+                        opacity: 0.7,
+                      }}
+                    >
+                      🗑️
+                    </button>
                   </motion.div>
                 ))
               )}
@@ -329,12 +411,52 @@ const GroupsPanel = () => {
               </div>
             )}
 
-            {/* Footer with tips */}
+            {/* Duration Per Card Setting */}
             <div style={{
               padding: '12px 16px',
               borderTop: '1px solid #3a3a3a',
               backgroundColor: '#1f1f1f',
             }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 8,
+              }}>
+                <label style={{ color: '#aaa', fontSize: 12, fontWeight: 500 }}>
+                  Duration Per Card
+                </label>
+                <input
+                  type="text"
+                  value={durationInput || formatDuration(groupSettings.durationPerCard)}
+                  onChange={(e) => setDurationInput(e.target.value)}
+                  onBlur={(e) => {
+                    const seconds = parseDuration(e.target.value);
+                    if (seconds > 0) {
+                      setGroupSettings({ durationPerCard: seconds });
+                      saveToStorage();
+                    }
+                    setDurationInput('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.target.blur();
+                    }
+                  }}
+                  placeholder="mm:ss"
+                  style={{
+                    width: 60,
+                    padding: '4px 8px',
+                    backgroundColor: '#2a2a2a',
+                    border: '1px solid #3a3a3a',
+                    borderRadius: borderRadius.sm,
+                    color: '#e0e0e0',
+                    fontSize: 12,
+                    textAlign: 'center',
+                    outline: 'none',
+                  }}
+                />
+              </div>
               <p style={{ margin: 0, color: '#666', fontSize: 11, lineHeight: 1.4 }}>
                 💡 Drag cards into groups on the canvas, or right-click a card to assign it.
               </p>
