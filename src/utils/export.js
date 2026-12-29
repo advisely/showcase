@@ -77,8 +77,7 @@ export const exportToJSON = async (options = {}) => {
   return saveFile('json', options, (name) => JSON.stringify(currentPresentation(name), null, 2));
 };
 
-/** A folder with the videos as ordinary files next to presentation.json. */
-export const exportToZip = (options = {}) => saveFile('zip', options, (name) => {
+const buildZip = (name) => {
   const zip = new JSZip();
   const data = currentPresentation(name);
   const cards = data.cards.map((card) => {
@@ -100,7 +99,15 @@ presentation.json holds the board, its settings and the images.
 media/ holds the videos.
 `);
   return zip.generateAsync({ type: 'blob' });
-});
+};
+
+/** A folder with the videos as ordinary files next to presentation.json. */
+export const exportToZip = async ({ maxUnpacked = MAX_UNPACKED, ...options } = {}) => {
+  // As for JSON, before the file is chosen. Videos are stored as bytes, which take 3/4 of their text
+  const size = useStore.getState().cards.reduce((sum, card) => sum + (card.mediaSrc?.length ?? 0) * (card.mediaType === 'video' ? 0.75 : 1), 0);
+  if (size > maxUnpacked * 0.98) throw new Error('The presentation is too large for one file: it could not be opened again. Split it, or use smaller videos.');
+  return saveFile('zip', options, buildZip);
+};
 
 const asDataUrl = (blob) => new Promise((resolve, reject) => {
   const reader = new FileReader();
@@ -109,11 +116,10 @@ const asDataUrl = (blob) => new Promise((resolve, reject) => {
   reader.readAsDataURL(blob);
 });
 
-/** Unpacks files from a ZIP, each one once, and stops as soon as together they grow past the limit. */
+/** Unpacks files from a ZIP. A file used by several cards counts for each, as each keeps a copy. Stops past the limit. */
 const unpacker = (zip, limit) => {
   let total = 0;
-  const done = new Map();
-  const unpack = (path) => new Promise((resolve, reject) => {
+  return (path) => new Promise((resolve, reject) => {
     const chunks = [];
     const stream = zip.file(path).internalStream('uint8array');
     stream
@@ -130,10 +136,12 @@ const unpacker = (zip, limit) => {
       .on('end', () => resolve(chunks))
       .resume();
   });
-  return (path) => {
-    if (!done.has(path)) done.set(path, unpack(path));
-    return done.get(path);
-  };
+};
+
+const checkCount = (data) => {
+  for (const key of ['cards', 'textFields', 'groups']) {
+    if (data?.[key]?.length > MAX_ITEMS) throw new Error('The presentation holds more than this app can show.');
+  }
 };
 
 const readZip = async (file, limit) => {
@@ -142,6 +150,7 @@ const readZip = async (file, limit) => {
   const unpack = unpacker(zip, limit);
   const data = JSON.parse(await new Blob(await unpack('presentation.json')).text());
   if (!Array.isArray(data?.cards)) return data;
+  checkCount(data); // before any media is unpacked
 
   const cards = await Promise.all(data.cards.map(async (card) => {
     const video = card?.mediaType === 'video' && typeof card.mediaPath === 'string' && zip.file(card.mediaPath);
@@ -170,8 +179,6 @@ export const readPresentationFile = async (file, { maxUnpacked = MAX_UNPACKED } 
     if (cause instanceof SyntaxError) throw new Error('The file is damaged or is not a Showcase presentation.', { cause });
     throw cause;
   }
-  for (const key of ['cards', 'textFields', 'groups']) {
-    if (data?.[key]?.length > MAX_ITEMS) throw new Error('The presentation holds more than this app can show.');
-  }
+  checkCount(data);
   return parsePresentation(data, useStore.getInitialState());
 };

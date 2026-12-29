@@ -114,6 +114,19 @@ describe('saving in the browser', () => {
       expect((await stored()).background.image).toBeNull();
     });
 
+    test('when the full note does not fit, it is kept without media', async () => {
+      store().addCard(image);
+      await store().saveToStorage('before');
+      const setItem = Storage.prototype.setItem;
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function limited(key, value) {
+        if (value.includes('data:image')) throw new DOMException('full', 'QuotaExceededError');
+        setItem.call(this, key, value);
+      });
+      storage.noteBeforeLeaving({ ...serializePresentation(store()), projectName: 'Last change', timestamp: Date.now() + 10 });
+      vi.restoreAllMocks();
+      expect(await stored()).toMatchObject({ projectName: 'Last change', cards: [{ mediaSrc: image.mediaSrc }] });
+    });
+
     test('an old or damaged note, or one another tab has overtaken, is ignored', async () => {
       store().addCard(image);
       await store().saveToStorage('mine');

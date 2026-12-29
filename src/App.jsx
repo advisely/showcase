@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ErrorBoundary from './components/ErrorBoundary';
 import Toolbar from './components/Toolbar';
 import Playfield from './components/Playfield';
@@ -16,9 +16,12 @@ function App() {
   const loadFromStorage = useStore(state => state.loadFromStorage);
 
   const [ready, setReady] = useState(false);
+  const started = useRef(false);
 
   // Nothing can be changed before the saved work is on screen, so it cannot arrive on top of new work
   useEffect(() => {
+    if (started.current) return; // React runs effects twice in development
+    started.current = true;
     loadFromStorage().finally(() => setReady(true));
   }, [loadFromStorage]);
 

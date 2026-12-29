@@ -13,3 +13,5 @@ See [REFACTOR.md](./REFACTOR.md) for what each part of the code has been through
 | KI-006 | Dead code | Low | Not used anywhere: `SaveMenu.jsx`, most of `src/lib`, four helpers in `storage.js` (the two that delete would also leave videos behind), `test-localStorage.html`. knip is told to ignore them until the owner decides | v2.5.0 knip |
 | KI-007 | Release | Low | No CI: `npm run gate` runs only when someone starts it | v2.5.0 |
 | KI-008 | Files | Low | Loading another file while a long export is still running gives the loaded presentation the name of the exported file | v2.5.0 review |
+| KI-009 | Files | Low | Media still being read when another presentation is opened are added to that one | v2.5.0 review |
+| KI-010 | Files | Low | A ZIP export that fails while it is built can leave the chosen file empty. The save dialog has to open first, or the browser refuses it | v2.5.0 review |

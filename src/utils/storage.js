@@ -64,11 +64,15 @@ const fingerprint = (image) => (image ? `${image.length}:${image.slice(-64)}` : 
  */
 export const noteBeforeLeaving = (data) => {
   const size = data.cards.reduce((sum, card) => sum + (card.mediaSrc?.length ?? 0), data.background?.image?.length ?? 0);
-  const light = size > NOTE_LIMIT
-    ? { ...data, background: { ...data.background, image: null }, cards: data.cards.map((card) => ({ ...card, mediaSrc: null })) }
-    : data;
+  const write = (board) => localStorage.setItem(LEAVING_NOTE, JSON.stringify({ timestamp: data.timestamp, writer: WRITER, startedFrom, image: fingerprint(data.background?.image), data: board }));
+  const writeLight = () => write({ ...data, background: { ...data.background, image: null }, cards: data.cards.map((card) => ({ ...card, mediaSrc: null })) });
   try {
-    localStorage.setItem(LEAVING_NOTE, JSON.stringify({ timestamp: data.timestamp, writer: WRITER, startedFrom, image: fingerprint(data.background?.image), data: light }));
+    if (size > NOTE_LIMIT) return writeLight();
+    try {
+      write(data);
+    } catch {
+      writeLight(); // something else takes up the room
+    }
   } catch (error) {
     console.warn('The last change may not have been saved:', error);
   }

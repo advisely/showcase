@@ -119,6 +119,29 @@ describe('files', () => {
     await expect(readPresentationFile(file(bytes, 'a.zip'), { maxUnpacked: 100 })).rejects.toThrow('too large to open');
   });
 
+  test('a ZIP that could not be opened again is refused before a file is chosen', async () => {
+    window.showSaveFilePicker = vi.fn();
+    store().addCard({ mediaType: 'video', mediaSrc: `data:video/mp4;base64,${'A'.repeat(4000)}`, videoFilename: 'v.mp4' });
+    await expect(exportToZip({ name: 'a', pick: true, maxUnpacked: 2000 })).rejects.toThrow('too large');
+    expect(window.showSaveFilePicker).not.toHaveBeenCalled();
+  });
+
+  test('every card counts towards the limit, and too many cards are refused before any media is unpacked', async () => {
+    const { default: JSZip } = await import('jszip');
+    const zipOf = async (count) => {
+      const zip = new JSZip();
+      const json = JSON.stringify({ cards: Array(count).fill({ mediaType: 'video', mediaPath: 'media/v.mp4' }) });
+      zip.file('presentation.json', json);
+      zip.file('media/v.mp4', 'A'.repeat(1000));
+      return [file(await zip.generateAsync({ type: 'arraybuffer' }), 'a.zip'), json.length];
+    };
+    const [two, size] = await zipOf(2);
+    await expect(readPresentationFile(two, { maxUnpacked: size + 1500 })).rejects.toThrow('too large to open');
+    expect((await readPresentationFile(two, { maxUnpacked: size + 2000 })).state.cards).toHaveLength(2);
+    const [many, manySize] = await zipOf(5001);
+    await expect(readPresentationFile(many, { maxUnpacked: manySize })).rejects.toThrow('more than this app can show');
+  });
+
   test('a file with far too many cards is refused', async () => {
     await expect(readPresentationFile(file(JSON.stringify({ cards: Array(5001).fill({}) }), 'a.json'))).rejects.toThrow('more than this app can show');
   });
