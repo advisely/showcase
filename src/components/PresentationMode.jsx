@@ -18,10 +18,14 @@ const PresentationMode = () => {
   const stopPresenting = useStore(state => state.stopPresenting);
   const setNotification = useStore(state => state.setNotification);
   const [presenterWindow, setPresenterWindow] = useState(null);
-  const presenterOpen = useRef(false);
+  const openWindow = useRef(null); // the same window, for handlers that must not wait for a render
   const [idle, setIdle] = useState(false);
 
   const openPresenterWindow = useCallback(() => {
+    if (openWindow.current) {
+      openWindow.current.focus();
+      return;
+    }
     const opened = window.open('', 'showcase-presenter', 'popup,width=960,height=640');
     if (!opened) {
       setNotification({ message: 'The browser blocked the presenter window. Allow pop-ups for this page and try again.', type: 'warning' });
@@ -31,13 +35,20 @@ const PresentationMode = () => {
     opened.document.documentElement.lang = 'en';
     opened.document.body.replaceChildren();
     opened.document.body.style.cssText = 'margin:0;background:#1a1a1a;color:#e0e0e0;font-family:system-ui,sans-serif';
-    presenterOpen.current = true;
+    openWindow.current = opened;
     setPresenterWindow(opened);
   }, [setNotification]);
 
   const handleKey = useCallback((e) => {
-    // An opened card has its own arrows and Escape
-    if (useStore.getState().maximizedCard || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (useStore.getState().maximizedCard) {
+      // An opened card has its own arrows and Escape, but only in its own window
+      if (e.target.ownerDocument === document) return;
+      if (e.key === 'Escape') {
+        useStore.getState().setMaximizedCard(null);
+        return;
+      }
+    }
     const onButton = e.target.closest?.('button') && (e.key === ' ' || e.key === 'Enter');
     if (onButton) return;
     const current = useStore.getState().presenting.index;
@@ -58,10 +69,14 @@ const PresentationMode = () => {
     return () => document.removeEventListener('keydown', handleKey, true);
   }, [handleKey]);
 
-  // Escape leaves fullscreen without telling the page about the key. With a presenter window the show goes on.
+  // Escape leaves fullscreen without telling the page about the key: it closes an open card first, like Escape itself.
+  // With a presenter window the show goes on.
   useEffect(() => {
     const onChange = () => {
-      if (!document.fullscreenElement && !presenterOpen.current) stopPresenting();
+      if (document.fullscreenElement) return;
+      const { maximizedCard, setMaximizedCard } = useStore.getState();
+      if (maximizedCard) setMaximizedCard(null);
+      else if (!openWindow.current) stopPresenting();
     };
     document.addEventListener('fullscreenchange', onChange);
     return () => {
@@ -73,7 +88,7 @@ const PresentationMode = () => {
   useEffect(() => {
     if (!presenterWindow) return undefined;
     const closed = () => {
-      presenterOpen.current = false;
+      openWindow.current = null;
       setPresenterWindow(null);
     };
     const close = () => presenterWindow.close();

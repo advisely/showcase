@@ -314,6 +314,7 @@ const useStore = create((set, get) => ({
   } : state)),
 
   showScene: (index) => set((state) => (state.presenting ? {
+    maximizedCard: null,
     presenting: { ...state.presenting, overview: false, index: Math.max(0, Math.min(state.scenes.length - 1, index)) },
   } : state)),
 

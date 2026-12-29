@@ -20,6 +20,14 @@ function App() {
   const [ready, setReady] = useState(false);
   const started = useRef(false);
   const isPresenting = useStore(state => Boolean(state.presenting));
+  const presentButtonRef = useRef(null);
+  const wasPresenting = useRef(false);
+
+  // The tools come back after presenting, and the keyboard goes on from where it began
+  useEffect(() => {
+    if (wasPresenting.current && !isPresenting) presentButtonRef.current?.focus();
+    wasPresenting.current = isPresenting;
+  }, [isPresenting]);
 
   // Nothing can be changed before the saved work is on screen, so it cannot arrive on top of new work
   useEffect(() => {
@@ -42,7 +50,7 @@ function App() {
   return (
     <ErrorBoundary>
       <div className="app-container">
-        {!isPresenting && <Toolbar />}
+        {!isPresenting && <Toolbar presentButtonRef={presentButtonRef} />}
 
         <div style={{ flex: 1, position: 'relative', overflow: 'visible' }}>
           {!isPresenting && <VerticalToolbar />}

@@ -64,6 +64,12 @@ describe('camera', () => {
     expect(reaches(card('far', 5000), whole)).toBe(false);
   });
 
+  test('the whole board leaves room for every row of a long text', () => {
+    const text = Array(10).fill('x'.repeat(300)).join('\n');
+    const whole = wholeBoard({ cards: [], groups: [], textFields: [{ position: { x: 0, y: 0 }, fontSize: 32, text }] });
+    expect(whole.height).toBeGreaterThan(2000);
+  });
+
   test('elapsed time', () => {
     expect([0, 65, 3599, 3600, 36_061].map(formatElapsed)).toEqual(['00:00', '01:05', '59:59', '1:00:00', '10:01:01']);
   });

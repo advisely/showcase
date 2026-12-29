@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import useStore from '../store/useStore';
 import { borderRadius, colors, darkShadows } from '../lib/theme';
 import { visibleArea } from '../utils/camera';
+import { MAX_SCENES } from '../utils/presentation';
 import SceneThumbnail from './SceneThumbnail';
 
 const smallButton = { background: '#3a3a3a', border: 'none', borderRadius: borderRadius.sm, color: '#e0e0e0', cursor: 'pointer', fontSize: 13, padding: '6px 9px' };
@@ -30,7 +31,9 @@ const ScenesPanel = () => {
   };
   const present = (index) => {
     // Some browsers have no fullscreen, and a user may refuse it: presenting works in the window too
-    document.documentElement.requestFullscreen?.().catch(() => {});
+    document.documentElement.requestFullscreen?.()
+      .then(() => { if (!useStore.getState().presenting) return document.exitFullscreen(); }) // it ended before this was granted
+      .catch(() => {});
     startPresenting(index);
   };
 
@@ -51,7 +54,7 @@ const ScenesPanel = () => {
           </div>
 
           <div style={{ display: 'flex', gap: 8, padding: '12px 16px' }}>
-            <button onClick={() => change(addScene)(currentView())} style={{ ...smallButton, flex: 1, fontSize: 14, padding: 10 }}>+ Add this view</button>
+            <button onClick={() => change(addScene)(currentView())} disabled={scenes.length >= MAX_SCENES} title={scenes.length >= MAX_SCENES ? `A presentation holds ${MAX_SCENES} scenes` : undefined} style={{ ...smallButton, flex: 1, fontSize: 14, padding: 10 }}>+ Add this view</button>
             <button onClick={() => present(0)} disabled={scenes.length === 0} style={{ ...smallButton, flex: 1, fontSize: 14, padding: 10, background: scenes.length ? '#5a4fcf' : '#2a2a2a', color: scenes.length ? 'white' : colors.textMuted, cursor: scenes.length ? 'pointer' : 'not-allowed' }}>▶ Present</button>
           </div>
 
@@ -63,14 +66,14 @@ const ScenesPanel = () => {
             )}
             {scenes.map((scene, index) => (
               <li key={scene.id} style={{ marginBottom: 14, padding: 10, background: '#242424', borderRadius: borderRadius.md }}>
-                <button onClick={() => goToScene(scene.id)} aria-label={`Go to ${scene.name}`} style={{ border: 'none', padding: 0, background: 'none', cursor: 'pointer', display: 'block', maxHeight: 180, overflow: 'hidden' }}>
+                <button onClick={() => goToScene(scene.id)} aria-label={`Go to ${scene.name}`} style={{ border: 'none', padding: 0, background: 'none', cursor: 'pointer', display: 'block', width: '100%' }}>
                   <SceneThumbnail area={scene.area} width={246} />
                 </button>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '8px 0' }}>
                   <span style={{ color: '#aaa', fontSize: 13 }}>{index + 1}</span>
                   <input aria-label={`Name of scene ${index + 1}`} value={scene.name} maxLength={200} onChange={(e) => change(updateScene)(scene.id, { name: e.target.value })} style={field} />
                 </div>
-                <textarea aria-label={`Notes for scene ${index + 1}`} placeholder="Notes, only you see them" value={scene.notes} maxLength={20000} rows={2} onChange={(e) => change(updateScene)(scene.id, { notes: e.target.value })} style={{ ...field, resize: 'vertical' }} />
+                <textarea aria-label={`Notes for scene ${index + 1}`} placeholder="Notes, not shown to the audience" value={scene.notes} maxLength={20000} rows={2} onChange={(e) => change(updateScene)(scene.id, { notes: e.target.value })} style={{ ...field, resize: 'vertical' }} />
                 <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                   <button onClick={() => change(moveScene)(scene.id, -1)} disabled={index === 0} aria-label={`Move ${scene.name} up`} style={{ ...smallButton, opacity: index === 0 ? 0.4 : 1 }}>↑</button>
                   <button onClick={() => change(moveScene)(scene.id, 1)} disabled={index === scenes.length - 1} aria-label={`Move ${scene.name} down`} style={{ ...smallButton, opacity: index === scenes.length - 1 ? 0.4 : 1 }}>↓</button>

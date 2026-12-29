@@ -69,7 +69,8 @@ const Playfield = () => {
   const setZoom = useStore(state => state.setZoom);
   const saveToStorage = useStore(state => state.saveToStorage);
   const presenting = useStore(state => state.presenting);
-  useStore(state => state.canvasSize); // the camera below follows it
+  const scenes = useStore(state => state.scenes);
+  const canvasSize = useStore(state => state.canvasSize);
   const setCanvasSize = useStore(state => state.setCanvasSize);
 
   // Use MouseSensor for reliable long-distance dragging (doesn't lose pointer like PointerSensor)
@@ -375,7 +376,7 @@ const Playfield = () => {
   }, [setCanvasSize]);
 
   // While presenting, the scene decides what is in view. The user's own zoom and position stay as they were
-  const camera = (presenting && presentedCamera(useStore.getState())) || { zoomLevel, panX, panY };
+  const camera = (presenting && presentedCamera({ presenting, scenes, canvasSize, cards, textFields, groups })) || { zoomLevel, panX, panY };
 
   const playfieldStyle = {
     transform: `translate(${camera.panX}px, ${camera.panY}px) scale(${camera.zoomLevel})`,
@@ -478,7 +479,7 @@ const Playfield = () => {
         />
       )}
 
-      {cards.length === 0 && (
+      {cards.length === 0 && !presenting && (
         <div style={{
           position: 'absolute',
           top: 'calc(50% + 30px)',

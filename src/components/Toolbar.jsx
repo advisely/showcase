@@ -9,7 +9,7 @@ import CardSettings from './CardSettings';
 import GroupSettings from './GroupSettings';
 import ExpressionMenu from './ExpressionMenu';
 
-const Toolbar = () => {
+const Toolbar = ({ presentButtonRef }) => {
   const fileInputRef = useRef(null);
   const loadInputRef = useRef(null);
   const fileButtonRef = useRef(null);
@@ -353,6 +353,7 @@ const Toolbar = () => {
               <span>📎</span> Add Media
             </motion.button>
             <motion.button
+              ref={presentButtonRef}
               className="btn btn-secondary"
               onClick={() => setScenesPanelOpen(!useStore.getState().scenesPanelOpen)}
               title="Scenes and presenting"

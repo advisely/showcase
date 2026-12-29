@@ -36,11 +36,15 @@ export const cardsInView = (cards, groups) => {
 };
 
 /** About the space a text takes: only the browser knows exactly. */
-const textBox = ({ position, fontSize, text = '' }) => {
-  const lines = text.split('\n');
-  const width = Math.max(...lines.map((line) => line.length)) * fontSize * 0.6;
-  const rows = lines.length + Math.floor(width / TEXT_WIDTH);
-  return { ...position, width: Math.min(TEXT_WIDTH, width) + 40, height: rows * fontSize * 1.5 + 32 };
+export const textBox = ({ position, fontSize, text = '' }) => {
+  let widest = 0;
+  let rows = 0;
+  for (const line of text.split('\n')) {
+    const width = line.length * fontSize * 0.6;
+    widest = Math.max(widest, width);
+    rows += Math.max(1, Math.ceil(width / TEXT_WIDTH));
+  }
+  return { ...position, width: Math.min(TEXT_WIDTH, widest) + 40, height: rows * fontSize * 1.5 + 32 };
 };
 
 /** The area around everything on the board, with some air, or null for an empty board. */
@@ -73,7 +77,7 @@ export const cardAt = ({ x, y }, { zoomLevel, panX, panY }, container, cards) =>
   ));
 };
 
-/** Whether a box on the board reaches into an area. */
+/** Whether something with a place and a size on the board reaches into an area. */
 export const reaches = ({ position, size }, area) => (
   Math.abs(position.x + size.width / 2 - area.x) < (size.width + area.width) / 2
   && Math.abs(position.y + size.height / 2 - area.y) < (size.height + area.height) / 2

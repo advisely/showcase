@@ -75,7 +75,10 @@ test('the presenter window shows notes, the next scene and the time, and moves t
   await prepare(page);
   await present(page);
   const [presenter] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('n')]);
+  await expect(presenter.getByText('Welcome everyone')).toHaveCount(0); // it may have opened on the projector
+  await presenter.getByRole('button', { name: 'Show notes' }).click();
   await expect(presenter.getByTestId('notes')).toHaveText('Welcome everyone');
+  await expect(presenter.locator('aside img')).toBeVisible(); // the picture of the next scene
   await expect(presenter.getByRole('heading', { name: 'Next: Close up' })).toBeVisible();
   await expect(presenter.getByRole('timer')).toHaveText(/^00:0[1-9]$/);
   expect((await new AxeBuilder({ page: presenter }).setLegacyMode().analyze()).violations.map((v) => v.id)).toEqual([]);
@@ -131,3 +134,74 @@ for (const [button, menu] of [['Elements', '.elements-submenu'], ['Expression', 
     }
   });
 }
+
+test('a list of many scenes over a full board opens at once', async ({ page }) => {
+  await page.goto('/');
+  const textFields = Array.from({ length: 400 }, (_, n) => ({ id: `text-${n}`, text: `Text ${n}`, fontSize: 20, position: { x: 100, y: 100 } }));
+  const scenes = Array.from({ length: 200 }, (_, n) => ({ id: `scene-${n}`, area: { x: 300, y: 200, width: n ? 800 : 20, height: n ? 450 : 20_000 } }));
+  await page.locator('input[accept=".json,.zip"]').setInputFiles({ name: 'g.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ cards: [], textFields, scenes })) });
+  await expect(page.getByText('Presentation loaded')).toBeVisible();
+  await page.getByTitle('Scenes and presenting').click();
+  await expect(page.getByLabel('Name of scene 200')).toBeAttached();
+  await page.waitForTimeout(500);
+  expect(await panel(page).locator('*').count()).toBeLessThan(5000); // 80,000 when all are drawn
+  expect((await panel(page).locator('li').first().boundingBox()).height).toBeLessThan(450);
+  await expect(page.getByRole('button', { name: '+ Add this view' })).toBeDisabled();
+});
+
+test('asking for the presenter window again keeps it, and the show ends well', async ({ page }) => {
+  await prepare(page);
+  await present(page);
+  const [presenter] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('n')]);
+  await presenter.getByRole('button', { name: 'Show notes' }).click();
+  await page.getByRole('button', { name: 'Presenter view' }).click();
+  await expect(presenter.getByTestId('notes')).toHaveText('Welcome everyone');
+  await page.getByRole('button', { name: 'End presentation' }).click();
+  await expect(page.locator('.toolbar')).toBeVisible();
+  await expect(page.getByTitle('Scenes and presenting')).toBeFocused();
+});
+
+test('from the presenter window an open card can be closed, or left for the next scene', async ({ page }) => {
+  await prepare(page);
+  await present(page);
+  const [presenter] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('n')]);
+  const card = page.locator('.maximized-view');
+  const openCard = async () => {
+    await page.waitForTimeout(1000); // the camera has arrived
+    const box = await cards(page).boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(card).toBeVisible();
+  };
+  await openCard();
+  await presenter.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(status(page)).toHaveText('Scene 1 of 2: Scene 1');
+  await openCard();
+  await presenter.getByRole('button', { name: 'Next' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(status(page)).toHaveText('Scene 2 of 2: Close up');
+});
+
+test('leaving fullscreen closes an open card first, then ends the show', async ({ page }) => {
+  await prepare(page);
+  await present(page);
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await page.waitForTimeout(1000);
+  const box = await cards(page).boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator('.maximized-view')).toBeVisible();
+  await page.evaluate(() => document.exitFullscreen()); // what Escape does in fullscreen
+  await expect(page.locator('.maximized-view')).toHaveCount(0);
+  await expect(status(page)).toHaveText('Scene 1 of 2: Scene 1');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.toolbar')).toBeVisible();
+});
+
+test('a board with only texts shows no editing hint to the audience', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('input[accept=".json,.zip"]').setInputFiles({ name: 'g.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ cards: [], textFields: [{ id: 'text-0', text: 'Hello', fontSize: 24, position: { x: 100, y: 100 } }], scenes: [{ id: 'scene-0', name: 'Only', area: { x: 300, y: 200, width: 800, height: 450 } }] })) });
+  await page.getByTitle('Scenes and presenting').click();
+  await page.getByRole('button', { name: '▶ Present', exact: true }).click();
+  await expect(status(page)).toHaveText('Scene 1 of 1: Only');
+  await expect(page.getByText('to get started')).toHaveCount(0);
+});

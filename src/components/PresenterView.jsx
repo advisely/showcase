@@ -14,6 +14,9 @@ const PresenterView = ({ scenes, index, startedAt, onShow }) => {
     return () => clearInterval(timer);
   }, []);
 
+  // The window can open on the screen the audience sees
+  const [notesShown, setNotesShown] = useState(false);
+
   const scene = scenes[index];
   const next = scenes[index + 1];
 
@@ -22,7 +25,14 @@ const PresenterView = ({ scenes, index, startedAt, onShow }) => {
       <section aria-label="Current scene">
         <h1 style={{ fontSize: 22, margin: '0 0 4px' }}>{scene.name}</h1>
         <p style={heading}>Scene {index + 1} of {scenes.length}</p>
-        <p data-testid="notes" style={{ fontSize: 22, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{scene.notes || 'No notes for this scene.'}</p>
+        {notesShown ? (
+          <p data-testid="notes" style={{ fontSize: 22, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{scene.notes || 'No notes for this scene.'}</p>
+        ) : (
+          <>
+            <p style={{ fontSize: 18, lineHeight: 1.5 }}>Move this window to your own screen first.</p>
+            <button style={button} onClick={() => setNotesShown(true)}>Show notes</button>
+          </>
+        )}
       </section>
       <aside aria-label="Next and time">
         <h2 style={heading}>Time</h2>

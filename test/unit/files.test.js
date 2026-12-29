@@ -159,6 +159,10 @@ describe('files', () => {
     await expect(readPresentationFile(file(JSON.stringify({ cards: Array(5001).fill({}) }), 'a.json'))).rejects.toThrow('more than this app can show');
   });
 
+  test('a file with too many scenes is refused', async () => {
+    await expect(readPresentationFile(file(JSON.stringify({ cards: [], scenes: Array(201).fill({}) }), 'a.json'))).rejects.toThrow('more than this app can show');
+  });
+
   test('settings missing from a file are the defaults, not those of the board before it', async () => {
     store().setGroupSettings({ thumbnailSize: 99 });
     const { state } = await readPresentationFile(file('{"cards":[]}', 'a.json'));

@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import useStore from '../store/useStore';
-import { FILE_VERSION, parsePresentation, serializePresentation } from './presentation';
+import { FILE_VERSION, parsePresentation, serializePresentation, MAX_SCENES } from './presentation';
 
 const MB = 1024 * 1024;
 const MAX_JSON = 450 * MB; // A browser cannot hold much more in one piece of text
@@ -139,8 +139,8 @@ const unpacker = (zip, limit) => {
 };
 
 const checkCount = (data) => {
-  for (const key of ['cards', 'textFields', 'groups', 'scenes']) {
-    if (data?.[key]?.length > MAX_ITEMS) throw new Error('The presentation holds more than this app can show.');
+  for (const [key, most] of Object.entries({ cards: MAX_ITEMS, textFields: MAX_ITEMS, groups: MAX_ITEMS, scenes: MAX_SCENES })) {
+    if (data?.[key]?.length > most) throw new Error('The presentation holds more than this app can show.');
   }
 };
 

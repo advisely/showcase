@@ -21,6 +21,8 @@ const CARD = ['id', 'orientation', 'position', 'size', 'mediaType', 'mediaSrc', 
 const TEXT = ['id', 'text', 'position', 'font', 'fontSize', 'color', 'timestamp'];
 const GROUP = ['id', 'name', 'order', 'position', 'size', 'style', 'innerLayout', 'collapsed', 'expanded', 'hidden', 'cardOrder', 'timestamp'];
 
+/** More would make the list of scenes, each with its picture, too heavy to open. */
+export const MAX_SCENES = 200;
 const SCENE = ['id', 'name', 'notes', 'area'];
 
 const pick = (source, keys) => Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]));
@@ -161,10 +163,6 @@ function readBackground(raw) {
   };
 }
 
-/**
- * Turns saved data into store state, or throws before anything was changed.
- * @returns {{ state: object, missingMedia: number }} missingMedia counts the cards whose picture or video is gone
- */
 /** The area is a part of the board; its x and y are the middle. */
 const readScene = (raw, index) => ({
   id: raw.id,
@@ -173,6 +171,10 @@ const readScene = (raw, index) => ({
   area: { ...point(raw.area), ...box(raw.area, { width: 1280, height: 720 }) },
 });
 
+/**
+ * Turns saved data into store state, or throws before anything was changed.
+ * @returns {{ state: object, missingMedia: number }} missingMedia counts the cards whose picture or video is gone
+ */
 export function parsePresentation(raw, { groupSettings: defaults }) {
   if (!isObject(raw) || !Array.isArray(raw.cards)) throw new Error('This is not a Showcase presentation.');
 
