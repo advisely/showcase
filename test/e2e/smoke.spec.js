@@ -11,6 +11,8 @@ test('an added image is still there after a reload', async ({ page }) => {
   await savedToStorage(page);
   await page.reload();
   await expect(cards(page)).toHaveCount(2);
+  const widths = await cards(page).locator('img').evaluateAll((images) => images.map((img) => img.naturalWidth));
+  expect(widths).toEqual([1, 1]);
   expect(errors).toEqual([]);
 });
 

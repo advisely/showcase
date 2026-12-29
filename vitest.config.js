@@ -8,5 +8,6 @@ export default defineConfig({
     include: ['test/unit/**/*.test.{js,jsx}'],
     setupFiles: ['test/setup.js'],
     restoreMocks: true,
+    allowOnly: false,
   },
 });

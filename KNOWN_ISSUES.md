@@ -1,0 +1,14 @@
+# Known issues
+
+What was found and not fixed. A row goes when it is fixed; the changelog keeps the history.
+See [REFACTOR.md](./REFACTOR.md) for what each part of the code has been through.
+
+| ID | Area | Severity | Issue | Found in |
+|---|---|---|---|---|
+| KI-001 | Card | Medium | Arranging cards changes their stored size, but a card already on screen keeps its old size until the page reloads | v2.5.0 code read |
+| KI-002 | Card | Low | Resizing with the corner handle ignores the zoom level, so the corner drifts away from the pointer when zoomed | v2.5.0 code read |
+| KI-003 | Card placement | Low | On a crowded board, after 50 tries a new card is placed to the side without checking for overlap | v2.5.0 code read |
+| KI-004 | Settings | Low | Turning autosave off is forgotten on reload | v2.5.0 code read |
+| KI-005 | Card | Medium | A card cannot be opened or moved with the keyboard | v2.5.0 code read |
+| KI-006 | Dead code | Low | Not used anywhere: `SaveMenu.jsx`, most of `src/lib`, four helpers in `storage.js`, `test-localStorage.html`. knip is told to ignore them until the owner decides | v2.5.0 knip |
+| KI-007 | Release | Low | No CI: `npm run gate` runs only when someone starts it | v2.5.0 |
