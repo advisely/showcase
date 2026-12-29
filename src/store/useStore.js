@@ -75,6 +75,9 @@ const useStore = create((set, get) => ({
     // Fullscreen title display duration (in seconds, 0 = always visible)
     fullscreenTitleDuration: 2, // How long the group title shows in fullscreen view
 
+    // Presentation timing settings
+    durationPerCard: 60, // Duration per card in seconds (default: 1 minute)
+
     // Default size for new groups
     defaultWidth: 300,
     defaultHeight: 250,
@@ -91,6 +94,9 @@ const useStore = create((set, get) => ({
       '#00bcd4', // Cyan
     ],
   },
+
+  // Fullscreen presentation mode (hides UI elements for clean presentation)
+  isFullscreenMode: false,
 
   // Card animation settings
   cardAnimationSpeed: 1, // Speed multiplier (0.5 = slow, 1 = normal, 2 = fast)
@@ -130,9 +136,21 @@ const useStore = create((set, get) => ({
     // Clean up video file reference
     const { [cardId]: removed, ...newVideoFiles } = state.videoFiles;
 
+    // Find the card's group to clean up cardOrder
+    const card = state.cards.find(c => c.id === cardId);
+    const groupId = card?.groupId;
+
     return {
-      cards: state.cards.filter(card => card.id !== cardId),
-      videoFiles: newVideoFiles
+      cards: state.cards.filter(c => c.id !== cardId),
+      videoFiles: newVideoFiles,
+      // Remove from group's cardOrder if card was in a group
+      groups: groupId
+        ? state.groups.map(g =>
+            g.id === groupId
+              ? { ...g, cardOrder: (g.cardOrder || []).filter(id => id !== cardId) }
+              : g
+          )
+        : state.groups
     };
   }),
 
@@ -242,6 +260,10 @@ const useStore = create((set, get) => ({
 
   setBackgroundMenuOpen: (isOpen) => set({ backgroundMenuOpen: isOpen }),
 
+  setFullscreenMode: (isFullscreen) => set({ isFullscreenMode: isFullscreen }),
+
+  toggleFullscreenMode: () => set((state) => ({ isFullscreenMode: !state.isFullscreenMode })),
+
   setNotification: (notification) => {
     const state = get();
 
@@ -311,6 +333,8 @@ const useStore = create((set, get) => ({
       innerLayout: groupData.innerLayout || 'free', // 'free' | 'grid' | 'line' | 'circle'
       collapsed: false, // Collapse to just header bar
       expanded: groupData.expanded ?? false, // false = thumbnail view, true = full-size cards
+      hidden: false, // Hidden from canvas but still exists in sidebar
+      cardOrder: groupData.cardOrder || [], // Ordered array of card IDs for persistent ordering
       timestamp: Date.now(),
     };
 
@@ -424,7 +448,18 @@ const useStore = create((set, get) => ({
     // If expanding, arrange cards inside the group bounds
     let updatedCards = state.cards;
     if (isExpanding) {
-      const groupCards = state.cards.filter(c => c.groupId === groupId);
+      // Get cards sorted by cardOrder for proper positioning
+      const cardOrder = group.cardOrder || [];
+      const groupCards = state.cards
+        .filter(c => c.groupId === groupId)
+        .sort((a, b) => {
+          const indexA = cardOrder.indexOf(a.id);
+          const indexB = cardOrder.indexOf(b.id);
+          const orderA = indexA === -1 ? 999999 : indexA;
+          const orderB = indexB === -1 ? 999999 : indexB;
+          return orderA - orderB;
+        });
+
       if (groupCards.length > 0) {
         const padding = 20;
         const headerHeight = group.style?.showHeader ? 50 : 10;
@@ -441,7 +476,7 @@ const useStore = create((set, get) => ({
         const cardWidth = Math.min(groupSettings.expandedCardMaxWidth, (availableWidth - (cols - 1) * spacing) / cols);
         const cardHeight = cardWidth * 0.67; // Maintain aspect ratio
 
-        // Position each card in the grid
+        // Position each card in the grid based on sorted order
         updatedCards = state.cards.map(card => {
           if (card.groupId !== groupId) return card;
 
@@ -486,6 +521,10 @@ const useStore = create((set, get) => ({
     const group = state.groups.find(g => g.id === groupId);
     if (!group) return state;
 
+    // Get the card's previous group to remove it from that group's cardOrder
+    const card = state.cards.find(c => c.id === cardId);
+    const previousGroupId = card?.groupId;
+
     // Position the card inside the group bounds for when it expands
     const existingGroupCards = state.cards.filter(c => c.groupId === groupId);
     const cardIndex = existingGroupCards.length;
@@ -510,26 +549,125 @@ const useStore = create((set, get) => ({
           ? { ...c, groupId, position: newPosition }
           : c
       ),
-      // Ensure group is collapsed when adding cards (shows thumbnails)
+      // ALWAYS update the target group to force re-render and show new card
+      // The lastCardAdded timestamp ensures a new object reference is created
+      groups: state.groups.map(g => {
+        // Remove card from previous group's cardOrder
+        if (previousGroupId && g.id === previousGroupId && g.id !== groupId) {
+          return {
+            ...g,
+            cardOrder: (g.cardOrder || []).filter(id => id !== cardId)
+          };
+        }
+
+        if (g.id !== groupId) return g;
+
+        // Always create new object reference with timestamp to trigger re-render
+        const currentCardOrder = g.cardOrder || [];
+        // Only add to cardOrder if not already present
+        const newCardOrder = currentCardOrder.includes(cardId)
+          ? currentCardOrder
+          : [...currentCardOrder, cardId];
+
+        const updatedGroup = {
+          ...g,
+          lastCardAdded: Date.now(),
+          cardOrder: newCardOrder
+        };
+
+        // If group was expanded, collapse it to show thumbnails
+        if (g.expanded) {
+          updatedGroup.expanded = false;
+          updatedGroup.size = { width: g.size.width / 2, height: g.size.height / 2 };
+        }
+
+        return updatedGroup;
+      })
+    };
+  }),
+
+  // Remove card from its group (make it ungrouped)
+  removeCardFromGroup: (cardId) => set((state) => {
+    const card = state.cards.find(c => c.id === cardId);
+    const groupId = card?.groupId;
+
+    return {
+      cards: state.cards.map(c =>
+        c.id === cardId ? { ...c, groupId: null } : c
+      ),
+      // Remove from group's cardOrder
+      groups: groupId
+        ? state.groups.map(g =>
+            g.id === groupId
+              ? { ...g, cardOrder: (g.cardOrder || []).filter(id => id !== cardId) }
+              : g
+          )
+        : state.groups
+    };
+  }),
+
+  // Reorder cards within a group (for drag and drop reordering)
+  reorderCardsInGroup: (groupId, fromIndex, toIndex) => set((state) => {
+    const group = state.groups.find(g => g.id === groupId);
+    if (!group) return state;
+
+    // Get the cards in this group to build/validate cardOrder
+    const groupCardIds = state.cards
+      .filter(c => c.groupId === groupId)
+      .map(c => c.id);
+
+    if (groupCardIds.length === 0) return state;
+
+    // Build cardOrder from scratch if empty or out of sync
+    // This ensures we always have a valid cardOrder to work with
+    const existingOrder = group.cardOrder || [];
+
+    // Build cardOrder: use existing order for valid cards, append any new cards
+    let cardOrder;
+    if (existingOrder.length === 0) {
+      cardOrder = [...groupCardIds];
+    } else {
+      const validExisting = existingOrder.filter(id => groupCardIds.includes(id));
+      const newCards = groupCardIds.filter(id => !existingOrder.includes(id));
+      cardOrder = [...validExisting, ...newCards];
+    }
+
+    // Validate indices
+    if (fromIndex < 0 || fromIndex >= cardOrder.length ||
+        toIndex < 0 || toIndex >= cardOrder.length ||
+        fromIndex === toIndex) {
+      return state;
+    }
+
+    // Perform the reorder: remove from old position and insert at new position
+    const movedCardId = cardOrder[fromIndex];
+    cardOrder = cardOrder.filter((_, i) => i !== fromIndex);
+    cardOrder.splice(toIndex, 0, movedCardId);
+
+    return {
       groups: state.groups.map(g =>
-        g.id === groupId && g.expanded
-          ? { ...g, expanded: false, size: { width: g.size.width / 2, height: g.size.height / 2 } }
+        g.id === groupId
+          ? { ...g, cardOrder, cardOrderUpdatedAt: Date.now() }
           : g
       )
     };
   }),
 
-  // Remove card from its group (make it ungrouped)
-  removeCardFromGroup: (cardId) => set((state) => ({
-    cards: state.cards.map(card =>
-      card.id === cardId ? { ...card, groupId: null } : card
-    )
-  })),
-
-  // Get cards belonging to a specific group
+  // Get cards belonging to a specific group, sorted by cardOrder
   getCardsInGroup: (groupId) => {
     const state = get();
-    return state.cards.filter(card => card.groupId === groupId);
+    const group = state.groups.find(g => g.id === groupId);
+    const cardOrder = group?.cardOrder || [];
+    const filtered = state.cards.filter(card => card.groupId === groupId);
+
+    // Sort by cardOrder, cards not in cardOrder go to the end
+    return filtered.sort((a, b) => {
+      const indexA = cardOrder.indexOf(a.id);
+      const indexB = cardOrder.indexOf(b.id);
+      const orderA = indexA === -1 ? 999999 : indexA;
+      const orderB = indexB === -1 ? 999999 : indexB;
+      return orderA - orderB;
+    });
   },
 
   // Get ungrouped cards
@@ -544,7 +682,17 @@ const useStore = create((set, get) => ({
     const group = state.groups.find(g => g.id === groupId);
     if (!group) return;
 
-    const groupCards = state.cards.filter(c => c.groupId === groupId);
+    // Get cards sorted by cardOrder for proper positioning
+    const cardOrder = group.cardOrder || [];
+    const groupCards = state.cards
+      .filter(c => c.groupId === groupId)
+      .sort((a, b) => {
+        const indexA = cardOrder.indexOf(a.id);
+        const indexB = cardOrder.indexOf(b.id);
+        const orderA = indexA === -1 ? 999999 : indexA;
+        const orderB = indexB === -1 ? 999999 : indexB;
+        return orderA - orderB;
+      });
     if (groupCards.length === 0) return;
 
     const layout = layoutType || group.innerLayout || 'grid';
@@ -1118,7 +1266,18 @@ const useStore = create((set, get) => ({
 
         groups.forEach(group => {
           if (group.expanded) {
-            const groupCards = cards.filter(c => c.groupId === group.id);
+            // Get cards sorted by cardOrder for proper positioning
+            const cardOrder = group.cardOrder || [];
+            const groupCards = cards
+              .filter(c => c.groupId === group.id)
+              .sort((a, b) => {
+                const indexA = cardOrder.indexOf(a.id);
+                const indexB = cardOrder.indexOf(b.id);
+                const orderA = indexA === -1 ? 999999 : indexA;
+                const orderB = indexB === -1 ? 999999 : indexB;
+                return orderA - orderB;
+              });
+
             if (groupCards.length > 0) {
               const padding = 20;
               const headerHeight = group.style?.showHeader ? 50 : 10;
