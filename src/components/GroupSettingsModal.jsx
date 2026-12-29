@@ -72,11 +72,9 @@ const GroupSettingsModal = () => {
     // If layout changed to something other than 'free', expand group and arrange cards
     if (innerLayout !== 'free' && innerLayout !== group.innerLayout) {
       // Ensure the group is expanded so cards are visible for arrangement
-      if (!group.expanded) {
-        toggleGroupExpanded(group.id);
-      }
-      // Arrange cards according to the selected layout
-      arrangeCardsInGroup(group.id, innerLayout);
+      // Opening arranges them in the layout just chosen
+      if (!group.expanded) toggleGroupExpanded(group.id);
+      else arrangeCardsInGroup(group.id, innerLayout);
     }
 
     saveToStorage();

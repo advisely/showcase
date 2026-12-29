@@ -26,7 +26,12 @@ const zIndexAwareCollisionDetection = (args) => {
   if (pointerCollisions.length > 0) {
     // If multiple droppables contain the pointer, sort by z-index (descending)
     // Groups pass their zIndex in the data prop
-    const zIndexOf = (collision) => collision.data.droppableContainer.data.current?.zIndex || 0;
+    const zIndexOf = (collision) => {
+      const place = collision.data.droppableContainer.data.current;
+      // The group a thumbnail comes from is raised while it is dragged, see GroupContainer
+      const raised = dragged?.type === 'thumbnail' && dragged.groupId === place?.groupId ? 1000 : 0;
+      return (place?.zIndex || 0) + raised;
+    };
     const sorted = [...pointerCollisions].sort((a, b) => zIndexOf(b) - zIndexOf(a)); // Higher z-index first
 
     // Return only the topmost droppable to prevent dropping on obscured groups

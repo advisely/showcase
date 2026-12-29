@@ -101,6 +101,7 @@ test('the layout buttons of a selected group can be used, and the cards take the
   const before = await width();
   await page.getByTitle('Circle').click();
   await expect.poll(width).toBeLessThan(before);
+  await page.getByTitle('Line').click(); // the bar is still there
 });
 
 test('a click beside the groups closes the open one, though a hidden one is open too', async ({ page }) => {
@@ -124,4 +125,13 @@ test('the time per card can be cleared and typed', async ({ page }) => {
   await field.press('Enter');
   await expect(field).toHaveValue('02:30');
   await expect(page.getByText('Total: 07:30')).toBeVisible();
+});
+
+test('a drop on a place in the own group stays there, though another group overlaps', async ({ page }) => {
+  await open(page, [group('group-0', { size: { width: 280, height: 150 } }), group('group-1', { order: 1, position: { x: 200, y: 60 }, size: { width: 160, height: 150 } })]);
+  await expect(thumbs(page)).toHaveCount(3);
+  await drag(page, thumbs(page).nth(0), thumbs(page).nth(2)); // the third lies under group-1
+  await page.waitForTimeout(300);
+  await expect(page.getByText('Drop cards here')).toBeVisible(); // group-1 is still empty
+  await expect.poll(() => colours(thumbs(page).locator('img'))).toEqual(['green', 'blue', 'red']);
 });

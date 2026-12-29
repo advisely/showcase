@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useDndContext, useDraggable, useDroppable } from '@dnd-kit/core';
+import { useDraggable, useDroppable } from '@dnd-kit/core';
 import useStore from '../store/useStore';
 import GroupThumbnail from './GroupThumbnail';
 import { cardsInGroup, formatDuration } from '../utils/groups';
@@ -96,13 +96,13 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
   // Droppable setup for receiving cards
   // Use the original group.id so cards can be dropped onto it
   // Pass zIndex in data for z-index aware collision detection
-  const { setNodeRef: setDroppableRef, isOver } = useDroppable({
+  const { setNodeRef: setDroppableRef, isOver, active } = useDroppable({
     id: group.id,
     data: { type: 'group-drop', groupId: group.id, zIndex },
   });
 
   // A thumbnail on its way to another group has to pass above that group
-  const dragged = useDndContext().active?.data.current;
+  const dragged = active?.data.current;
   const holdsDragged = dragged?.type === 'thumbnail' && dragged.groupId === group.id;
 
   // Combine refs for both draggable and droppable
@@ -513,7 +513,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
       )}
 
       {/* Animated content area */}
-      <AnimatePresence mode="sync">
+      <AnimatePresence mode="popLayout">
         {/* Empty state - drop zone placeholder */}
         {!isExpanded && cardCount === 0 && (
           <motion.div
@@ -608,6 +608,7 @@ const GroupContainer = ({ group, zIndex = 1 }) => {
       {/* Quick layout buttons (visible when selected) */}
       {isSelected && cardCount > 0 && (
         <div
+          onClick={(e) => e.stopPropagation()} // a click here must not deselect the group
           style={{
             position: 'absolute',
             bottom: -36,

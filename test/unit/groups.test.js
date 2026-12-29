@@ -52,7 +52,7 @@ describe('groups', () => {
     store().arrangeCardsInGroup('g', layout);
     for (const { size } of store().cards) expect(size.width).toBeGreaterThanOrEqual(40);
     const [group] = store().groups;
-    if (layout === 'line') expect(Math.max(...store().cards.map((c) => c.position.x + c.size.width))).toBeLessThanOrEqual(group.position.x + group.size.width);
+    if (layout !== 'circle') expect(Math.max(...store().cards.map((c) => c.position.x + c.size.width))).toBeLessThanOrEqual(group.position.x + group.size.width);
   });
 
   test('times are read and written as mm:ss, and nothing else is taken for a time', () => {

@@ -668,6 +668,7 @@ const useStore = create((set, get) => ({
       case 'grid': {
         const cols = Math.ceil(Math.sqrt(groupCards.length));
         const cardWidth = Math.max(minCardWidth, Math.min(200, (availableWidth - (cols - 1) * 20) / cols));
+        groupWidth = Math.max(groupWidth, cols * (cardWidth + 20) - 20 + padding * 2);
         const cardHeight = cardWidth * 0.67; // Maintain aspect ratio
 
         groupCards.forEach((card, index) => {
