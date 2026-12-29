@@ -7,6 +7,7 @@ const LayoutCustomizationMenu = () => {
   const layoutMenuPosition = useStore(state => state.layoutMenuPosition);
   const layoutSettings = useStore(state => state.layoutSettings);
   const setLayoutSettings = useStore(state => state.setLayoutSettings);
+  const saveToStorage = useStore(state => state.saveToStorage);
   const setLayoutMenuOpen = useStore(state => state.setLayoutMenuOpen);
 
   const [strokeWidth, setStrokeWidth] = useState(layoutSettings.strokeWidth || 4);
@@ -54,6 +55,7 @@ const LayoutCustomizationMenu = () => {
 
     const handleMouseUp = () => {
       setIsDraggingSlider(false);
+      saveToStorage();
     };
 
     document.addEventListener('mousemove', handleMouseMove);
@@ -63,11 +65,12 @@ const LayoutCustomizationMenu = () => {
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isDraggingSlider, setLayoutSettings]);
+  }, [isDraggingSlider, setLayoutSettings, saveToStorage]);
 
   const handleColorSelect = (color) => {
     setSelectedColor(color);
     setLayoutSettings({ color });
+    saveToStorage();
   };
 
   const handleCustomColorSubmit = () => {
@@ -86,6 +89,7 @@ const LayoutCustomizationMenu = () => {
 
       setSelectedColor(color);
       setLayoutSettings({ color });
+      saveToStorage();
       setCustomColorInput('');
     }
   };

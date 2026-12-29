@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import ErrorBoundary from './components/ErrorBoundary';
 import Toolbar from './components/Toolbar';
 import Playfield from './components/Playfield';
@@ -10,32 +10,28 @@ import LayoutCustomizationMenu from './components/LayoutCustomizationMenu';
 import BackgroundMenu from './components/BackgroundMenu';
 import Toast from './components/Toast';
 import useStore from './store/useStore';
-import { migrateFromLocalStorage } from './utils/storage';
 import './App.css';
 
 function App() {
   const loadFromStorage = useStore(state => state.loadFromStorage);
 
+  const [ready, setReady] = useState(false);
+
+  // Nothing can be changed before the saved work is on screen, so it cannot arrive on top of new work
   useEffect(() => {
-    const initializeApp = async () => {
-      // Try to migrate old localStorage data
-      await migrateFromLocalStorage();
-
-      // Load from IndexedDB
-      await loadFromStorage();
-    };
-
-    initializeApp();
+    loadFromStorage().finally(() => setReady(true));
   }, [loadFromStorage]);
 
-  // A change made in the last second is still waiting to be saved: write it before the page can go away
+  // A change made in the last second may not be stored yet
   useEffect(() => {
     const saveBeforeLeaving = () => {
-      if (document.visibilityState === 'hidden') useStore.getState().saveToStorage.flush();
+      if (document.visibilityState === 'hidden') useStore.getState().saveToStorage.beforeLeaving();
     };
     document.addEventListener('visibilitychange', saveBeforeLeaving);
     return () => document.removeEventListener('visibilitychange', saveBeforeLeaving);
   }, []);
+
+  if (!ready) return <p role="status" style={{ color: '#aaa', textAlign: 'center', marginTop: '40vh' }}>Opening your presentation…</p>;
 
   return (
     <ErrorBoundary>

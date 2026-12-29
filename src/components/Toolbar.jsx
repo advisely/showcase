@@ -41,14 +41,10 @@ const Toolbar = () => {
   const setGroupsPanelOpen = useStore(state => state.setGroupsPanelOpen);
   const setActiveLayout = useStore(state => state.setActiveLayout);
   const setNotification = useStore(state => state.setNotification);
-  const cards = useStore(state => state.cards);
-  const textFields = useStore(state => state.textFields);
-  const groups = useStore(state => state.groups);
   const isSaving = useStore(state => state.isSaving);
   const lastSaved = useStore(state => state.lastSaved);
   const lastSavedFileName = useStore(state => state.lastSavedFileName);
   const storageError = useStore(state => state.storageError);
-  const storagePaused = useStore(state => state.storagePaused);
   const applyPresentation = useStore(state => state.applyPresentation);
   const projectName = useStore(state => state.projectName);
   const setProjectName = useStore(state => state.setProjectName);
@@ -83,14 +79,15 @@ const Toolbar = () => {
     setIsFileMenuOpen(!isFileMenuOpen);
   };
 
-  const hasContent = () => cards.length > 0 || textFields.length > 0 || groups.length > 0;
+  /** Asks before the board, or saved work that is guarded, is replaced. Reads the board as it is now: a file takes time to read. */
+  const mayReplaceBoard = (question) => {
+    const now = useStore.getState();
+    if (now.storagePaused) return window.confirm(`${now.storageError}\n\n${question} This also replaces the saved work for good.`);
+    return now.cards.length + now.textFields.length + now.groups.length === 0 || window.confirm(question);
+  };
 
   const handleNew = () => {
-    // While saving is paused, starting afresh replaces the saved work that could not be opened
-    const question = storagePaused
-      ? 'Your saved work could not be opened. Start a new presentation and replace it for good?'
-      : 'Start a new presentation? All unsaved changes will be lost.';
-    if ((storagePaused || hasContent()) && !window.confirm(question)) return;
+    if (!mayReplaceBoard('Start a new presentation? All unsaved changes will be lost.')) return;
     newPresentation();
     saveToStorage();
     setNotification({ message: 'New presentation created', type: 'success' });
@@ -106,7 +103,7 @@ const Toolbar = () => {
     if (!file) return;
     try {
       const { state, missingMedia } = await readPresentationFile(file);
-      if (hasContent() && !window.confirm(`Replace the current presentation with "${state.projectName}"?`)) return;
+      if (!mayReplaceBoard(`Replace the current presentation with "${state.projectName}"?`)) return;
       applyPresentation(state);
       saveToStorage();
       setNotification(missingMedia > 0

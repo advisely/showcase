@@ -43,10 +43,16 @@ const number = (value, fallback, min = -1e6, max = 1e6) => (Number.isFinite(valu
 const oneOf = (value, options, fallback) => (options.includes(value) ? value : fallback);
 const point = (value, fallback = { x: 0, y: 0 }) => ({ x: number(value?.x, fallback.x), y: number(value?.y, fallback.y) });
 const box = (value, fallback) => ({ width: number(value?.width, fallback.width, 20, 20_000), height: number(value?.height, fallback.height, 20, 20_000) });
-/** Colours end up inside CSS, where anything else could make the page fetch a remote address. */
-const color = (value, fallback) => (typeof value === 'string' && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%/]+\))$/i.test(value) ? value : fallback);
-/** Only embedded media: a remote address would tell its owner who opened the file. */
-const media = (value, type) => (typeof value === 'string' && value.startsWith(`data:${type}/`) ? value : null);
+/** Colours end up inside CSS, where anything else could make the page fetch a remote address. A name such as red is fine. */
+const color = (value, fallback) => (typeof value === 'string' && /^(#[0-9a-f]{3,8}|[a-z]{3,30}|(rgb|hsl)a?\([\w\s.,%/+-]+\))$/i.test(value) ? value : fallback);
+/**
+ * Only embedded media: a remote address would tell its owner who opened the file. All of it is checked, because a
+ * background image ends up inside CSS url(). In two steps, as one pattern over a large video could exhaust the engine.
+ */
+const media = (value, type) => {
+  const start = typeof value === 'string' && new RegExp(`^data:${type}/[\\w.+-]+(;[\\w.+-]+=[\\w.+-]+)*;base64,`).exec(value.slice(0, 200))?.[0];
+  return start && !/[^A-Za-z0-9+/=]/.test(value.slice(start.length)) ? value : null;
+};
 
 /** Keeps each usable ID and gives a fresh one to an item whose ID is missing, malformed or already taken. */
 function withUniqueIds(items, prefix) {
@@ -92,10 +98,14 @@ const readText = (raw) => ({
   timestamp: number(raw.timestamp, Date.now(), 0, Number.MAX_SAFE_INTEGER),
 });
 
-function readGroup(raw, index, cards, newCardIdOf, settings) {
+const BORDERS = ['solid', 'dashed', 'dotted', 'none'];
+
+/** members: the IDs of the cards in this group */
+function readGroup(raw, index, members, newCardIdOf, settings) {
   const style = object(raw.style);
-  const members = cards.filter((card) => card.groupId === raw.id).map((card) => card.id);
-  const ordered = [...new Set((Array.isArray(raw.cardOrder) ? raw.cardOrder : []).map((id) => newCardIdOf.get(id)))].filter((id) => members.includes(id));
+  const unordered = new Set(members);
+  // Taken out as they are placed, so that each card is there once; the rest follow in board order
+  const ordered = (Array.isArray(raw.cardOrder) ? raw.cardOrder : []).map((id) => newCardIdOf.get(id)).filter((id) => unordered.delete(id));
   return {
     id: raw.id,
     name: text(raw.name, `Group ${index + 1}`),
@@ -106,7 +116,7 @@ function readGroup(raw, index, cards, newCardIdOf, settings) {
       color: color(style.color, settings.colorPalette[index % settings.colorPalette.length]),
       showHeader: style.showHeader !== false,
       showBoundary: style.showBoundary !== false,
-      boundaryStyle: oneOf(style.boundaryStyle, ['solid', 'dashed', 'dotted', 'none'], settings.defaultBorderStyle),
+      boundaryStyle: oneOf(style.boundaryStyle, BORDERS, settings.defaultBorderStyle),
       backgroundColor: color(style.backgroundColor, null),
       backgroundOpacity: number(style.backgroundOpacity, settings.defaultBackgroundOpacity, 0, 1),
       cardIndicator: oneOf(style.cardIndicator, ['dot', 'border', 'banner', 'tint', 'none'], 'dot'),
@@ -115,7 +125,7 @@ function readGroup(raw, index, cards, newCardIdOf, settings) {
     collapsed: raw.collapsed === true,
     expanded: raw.expanded === true,
     hidden: raw.hidden === true,
-    cardOrder: [...ordered, ...members.filter((id) => !ordered.includes(id))],
+    cardOrder: [...ordered, ...unordered],
     timestamp: number(raw.timestamp, Date.now(), 0, Number.MAX_SAFE_INTEGER),
   };
 }
@@ -128,8 +138,8 @@ function readGroupSettings(raw, defaults) {
       const palette = (Array.isArray(saved[key]) ? saved[key] : []).filter((entry) => color(entry, null));
       return [key, palette.length ? palette : fallback];
     }
-    if (typeof fallback === 'number') return [key, number(saved[key], fallback, 0, 100_000)];
-    return [key, typeof saved[key] === typeof fallback ? saved[key] : fallback];
+    if (key === 'defaultBorderStyle') return [key, oneOf(saved[key], BORDERS, fallback)];
+    return [key, number(saved[key], fallback, 0, 100_000)];
   }));
 }
 
@@ -160,6 +170,8 @@ export function parsePresentation(raw, { groupSettings: defaults }) {
   const rawCards = withUniqueIds(list(raw.cards), 'card');
   const rawTexts = withUniqueIds(list(raw.textFields), 'text');
   const cards = rawCards.items.map((card) => readCard(card, rawGroups.newIdOf));
+  const membersOf = new Map(rawGroups.items.map((group) => [group.id, []]));
+  for (const card of cards) membersOf.get(card.groupId)?.push(card.id);
 
   return {
     missingMedia: cards.filter((card) => !card.mediaSrc).length,
@@ -179,7 +191,7 @@ export function parsePresentation(raw, { groupSettings: defaults }) {
       groupSettings,
       cards,
       textFields: rawTexts.items.map(readText),
-      groups: rawGroups.items.map((group, index) => readGroup(group, index, cards, rawCards.newIdOf, groupSettings)),
+      groups: rawGroups.items.map((group, index) => readGroup(group, index, membersOf.get(group.id), rawCards.newIdOf, groupSettings)),
       currentCardId: rawCards.next,
       currentTextFieldId: rawTexts.next,
       currentGroupId: rawGroups.next,

@@ -36,64 +36,87 @@ export const initDB = () => {
   return connection;
 };
 
-const mediaKey = (id, card) => `${id}/${card.id}:${card.timestamp}`;
-
-/** What goes in the presentations store: everything but the videos, which have a store of their own. */
-const toRecord = (id, data) => ({
-  id,
-  timestamp: Date.now(),
-  data: { ...data, cards: data.cards.map((card) => (card.mediaType === 'video' ? { ...card, mediaSrc: null } : card)) },
-});
+/** Tells this tab's writes from those of another. */
+const WRITER = `${Date.now()}-${Math.random()}`;
+const revisionOf = (saved) => (saved ? `${saved.writer}/${saved.timestamp}` : null);
+/** The saved version this tab's board started from. Undefined: whatever is saved may be replaced. */
+let startedFrom;
+/** After the user agreed to replace what is saved. */
+export const forgetSavedVersion = () => { startedFrom = undefined; };
 
 const LEAVING_NOTE = 'showcase_leaving';
+const NOTE_LIMIT = 2_000_000; // Characters of media. localStorage holds about 5 million in all.
+
+const readNote = () => {
+  try {
+    const note = JSON.parse(localStorage.getItem(LEAVING_NOTE));
+    return Array.isArray(note?.data?.cards) ? note : null;
+  } catch {
+    return null;
+  }
+};
+/** Recognises a picture without keeping it. */
+const fingerprint = (image) => (image ? `${image.length}:${image.slice(-64)}` : null);
 
 /**
  * Notes the board while the page is closing. The browser drops IndexedDB writes at that moment but keeps localStorage.
- * That is small, so the media stay out: they were stored when they were added, and loadPresentation puts them back.
+ * That is small: where the media do not fit they stay out, and loadPresentation takes them from the last save.
  */
 export const noteBeforeLeaving = (data) => {
+  const size = data.cards.reduce((sum, card) => sum + (card.mediaSrc?.length ?? 0), data.background?.image?.length ?? 0);
+  const light = size > NOTE_LIMIT
+    ? { ...data, background: { ...data.background, image: null }, cards: data.cards.map((card) => ({ ...card, mediaSrc: null })) }
+    : data;
   try {
-    localStorage.setItem(LEAVING_NOTE, JSON.stringify({
-      timestamp: Date.now(),
-      data: { ...data, background: { ...data.background, image: null }, hasBackgroundImage: Boolean(data.background?.image), cards: data.cards.map((card) => ({ ...card, mediaSrc: null })) },
-    }));
+    localStorage.setItem(LEAVING_NOTE, JSON.stringify({ timestamp: data.timestamp, writer: WRITER, startedFrom, image: fingerprint(data.background?.image), data: light }));
   } catch (error) {
     console.warn('The last change may not have been saved:', error);
   }
 };
 
-/** The note, when it is newer than what is saved, with the media of the saved cards. */
+/** The note, when it continues what is saved: it is newer, and no other tab has saved in between. */
 const withLeavingNote = (saved) => {
-  let note = null;
-  try {
-    note = JSON.parse(localStorage.getItem(LEAVING_NOTE));
-  } catch { /* unreadable, so there is no note */ }
-  if (!Array.isArray(note?.data?.cards) || (saved && !(note.timestamp > saved.timestamp))) return saved;
-  const { hasBackgroundImage, ...data } = note.data;
+  const note = readNote();
+  if (!note) return saved;
+  const continues = !saved || (note.timestamp > saved.timestamp && (note.writer === saved.writer || note.startedFrom === revisionOf(saved)));
+  if (!continues) return saved;
   const key = (card) => `${card?.id}:${card?.timestamp}`;
-  const mediaOf = new Map((Array.isArray(saved?.data?.cards) ? saved.data.cards : []).map((card) => [key(card), card.mediaSrc]));
+  const mediaOf = new Map((Array.isArray(saved?.data?.cards) ? saved.data.cards : []).map((card) => [key(card), card?.mediaSrc]));
+  const savedImage = saved?.data?.background?.image ?? null;
   return {
-    ...note,
+    ...saved,
     data: {
-      ...data,
-      background: { ...data.background, image: hasBackgroundImage ? saved?.data?.background?.image ?? null : null },
-      cards: data.cards.map((card) => ({ ...card, mediaSrc: mediaOf.get(key(card)) ?? null })),
+      ...note.data,
+      background: { ...note.data.background, image: note.data.background?.image ?? (fingerprint(savedImage) === note.image ? savedImage : null) },
+      cards: note.data.cards.map((card) => ({ ...card, mediaSrc: card?.mediaSrc ?? mediaOf.get(key(card)) ?? null })),
     },
   };
 };
+
+const mediaKey = (id, card) => `${id}/${card.id}:${card.timestamp}`;
 
 /** Saves a presentation and its videos together: either all of it is stored or none. */
 export const savePresentation = async (id = 'current', data) => {
   try {
     const db = await initDB();
     const tx = db.transaction([STORE_NAME, MEDIA_STORE], 'readwrite');
+    const boards = tx.objectStore(STORE_NAME);
     const media = tx.objectStore(MEDIA_STORE);
     const videos = new Map(data.cards.filter((card) => card.mediaType === 'video' && card.mediaSrc).map((card) => [mediaKey(id, card), card.mediaSrc]));
     const work = async () => {
-      const stored = (await media.getAllKeys()).filter((key) => key.startsWith(`${id}/`));
+      const [saved, keys] = await Promise.all([boards.get(id), media.getAllKeys()]);
+      if (saved && startedFrom !== undefined && saved.writer !== WRITER && revisionOf(saved) !== startedFrom) {
+        throw Object.assign(new Error('This presentation was changed in another tab, so saving here is paused. Save this version to a file if you need it, then reload.'), { name: 'ConflictError' });
+      }
+      const stored = keys.filter((key) => key.startsWith(`${id}/`));
       await Promise.all([
         // First, because it is the one that can be refused outright
-        tx.objectStore(STORE_NAME).put(toRecord(id, data)),
+        boards.put({
+          id,
+          timestamp: data.timestamp,
+          writer: WRITER,
+          data: { ...data, cards: data.cards.map((card) => (card.mediaType === 'video' ? { ...card, mediaSrc: null } : card)) },
+        }),
         ...stored.filter((key) => !videos.has(key)).map((key) => media.delete(key)),
         ...[...videos].filter(([key]) => !stored.includes(key)).map(([key, src]) => media.put(src, key)),
       ]);
@@ -102,8 +125,11 @@ export const savePresentation = async (id = 'current', data) => {
       try { tx.abort(); } catch { /* it has already stopped by itself */ }
       throw error;
     });
-    await Promise.all([written, tx.done]);
-    localStorage.removeItem(LEAVING_NOTE);
+    const stopped = tx.done.catch((error) => written.then(() => { throw error; })); // The first reason is the real one
+    await Promise.all([written, stopped]);
+    startedFrom = `${WRITER}/${data.timestamp}`;
+    const note = readNote();
+    if (!note || note.timestamp <= data.timestamp) localStorage.removeItem(LEAVING_NOTE);
     return true;
   } catch (error) {
     console.error('Failed to save presentation:', error);
@@ -118,7 +144,9 @@ export const savePresentation = async (id = 'current', data) => {
 export const loadPresentation = async (id = 'current') => {
   const db = await initDB();
   const tx = db.transaction([STORE_NAME, MEDIA_STORE]);
-  const saved = withLeavingNote(await tx.objectStore(STORE_NAME).get(id));
+  const stored = await tx.objectStore(STORE_NAME).get(id);
+  const saved = withLeavingNote(stored);
+  startedFrom = revisionOf(stored);
   if (!saved) return null;
   const { data } = saved;
   if (!Array.isArray(data?.cards)) return data;
@@ -203,18 +231,17 @@ const formatBytes = (bytes) => {
   return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
 };
 
-/** Moves work saved by the first versions, which used localStorage. It never replaces newer work. */
+/**
+ * Moves work saved by the first versions, which used localStorage. It never replaces newer work.
+ * Throws when the work is there but could not be moved, so that nobody starts afresh over it.
+ */
 export const migrateFromLocalStorage = async () => {
+  let data;
   try {
-    const oldData = localStorage.getItem('showcase_presentation');
-    if (!oldData) return false;
-    const data = JSON.parse(oldData);
-    if (!Array.isArray(data?.cards) || await loadPresentation('current')) return false;
-    await savePresentation('current', data);
-    localStorage.removeItem('showcase_presentation');
-    return true;
-  } catch (error) {
-    console.error('Migration failed:', error);
-    return false;
-  }
+    data = JSON.parse(localStorage.getItem('showcase_presentation'));
+  } catch { /* damaged beyond reading */ }
+  if (!Array.isArray(data?.cards) || await loadPresentation('current')) return false;
+  await savePresentation('current', { timestamp: Date.now(), ...data });
+  localStorage.removeItem('showcase_presentation');
+  return true;
 };

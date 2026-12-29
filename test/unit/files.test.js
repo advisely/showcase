@@ -99,6 +99,36 @@ describe('files', () => {
     expect(JSON.parse(await write.mock.calls[0][0].text()).projectName).toBe('Chosen');
   });
 
+  test('a write that breaks off is given up, so the chosen file is not half written', async () => {
+    const abort = vi.fn().mockResolvedValue();
+    window.showSaveFilePicker = vi.fn().mockResolvedValue({ name: 'a.json', createWritable: async () => ({ write: () => Promise.reject(new Error('disk full')), abort }) });
+    await expect(exportToJSON({ name: 'a', pick: true })).rejects.toThrow('disk full');
+    expect(abort).toHaveBeenCalled();
+  });
+
+  test('cards that share one video in a ZIP get it, and a ZIP that unpacks too large is refused', async () => {
+    const { default: JSZip } = await import('jszip');
+    const zip = new JSZip();
+    const mediaPath = 'media/v.mp4';
+    zip.file('presentation.json', JSON.stringify({ cards: [0, 1].map((n) => ({ id: `card-${n}`, mediaType: 'video', mediaPath })) }));
+    zip.file(mediaPath, 'AAA');
+    const bytes = await zip.generateAsync({ type: 'arraybuffer' });
+    const { state } = await readPresentationFile(file(bytes, 'a.zip'));
+    expect(state.cards.map((c) => c.mediaSrc)).toEqual(Array(2).fill('data:video/mp4;base64,QUFB'));
+
+    await expect(readPresentationFile(file(bytes, 'a.zip'), { maxUnpacked: 100 })).rejects.toThrow('too large to open');
+  });
+
+  test('a file with far too many cards is refused', async () => {
+    await expect(readPresentationFile(file(JSON.stringify({ cards: Array(5001).fill({}) }), 'a.json'))).rejects.toThrow('more than this app can show');
+  });
+
+  test('settings missing from a file are the defaults, not those of the board before it', async () => {
+    store().setGroupSettings({ thumbnailSize: 99 });
+    const { state } = await readPresentationFile(file('{"cards":[]}', 'a.json'));
+    expect(state.groupSettings.thumbnailSize).toBe(60);
+  });
+
   test('a file that cannot be written is an error, not a success', async () => {
     window.showSaveFilePicker = vi.fn().mockResolvedValue({ name: 'a.json', createWritable: () => Promise.reject(new Error('disk full')) });
     await expect(exportToJSON({ name: 'a', pick: true })).rejects.toThrow('disk full');

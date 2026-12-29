@@ -59,6 +59,32 @@ describe('reading a presentation', () => {
     expect(JSON.stringify(state)).not.toMatch(/evil|javascript|url\(/);
   });
 
+  test.each([
+    'data:image/png,x),url(https://evil.example/a',
+    'data:image/png;base64,AA),url(https://evil.example/a',
+    'data:image/png;base64,AA"),url("https://evil.example/a',
+    'data:text/html;base64,AA',
+  ])('a background that is not plain embedded media is dropped: %s', (image) => {
+    expect(parse({ cards: [], background: { mode: 'image', image } }).background).toMatchObject({ image: null, mode: 'color' });
+  });
+
+  test.each(['red', 'hsl(120, 50%, 50%)', 'hsl(0.5turn 50% 50%)', '#abc', 'rgba(1, 2, 3, 0.8)'])('the colour %s is kept', (color) => {
+    expect(parse({ cards: [], layoutSettings: { color } }).layoutSettings.color).toBe(color);
+  });
+
+  test('a very long card order does not freeze the app', () => {
+    const cards = Array.from({ length: 20_000 }, (_, n) => card(`card-${n}`, { groupId: 'group-0' }));
+    const cardOrder = cards.map((c) => c.id).reverse();
+    const start = performance.now();
+    expect(parse({ cards, groups: [{ id: 'group-0', cardOrder }] }).groups[0].cardOrder).toEqual(cardOrder);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  test('a large video is read whole', () => {
+    const mediaSrc = `data:video/mp4;base64,${'A'.repeat(40_000_000)}`;
+    expect(parse({ cards: [card('card-0', { mediaType: 'video', mediaSrc })] }).cards[0].mediaSrc).toHaveLength(mediaSrc.length);
+  });
+
   test.each([[null], [[]], ['text'], [{}], [{ cards: 'none' }]])('%j is refused', (data) => {
     expect(() => parse(data)).toThrow('not a Showcase presentation');
   });

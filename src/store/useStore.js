@@ -1,52 +1,58 @@
 import { create } from 'zustand';
 import debounce from 'lodash.debounce';
-import { noteBeforeLeaving, savePresentation, loadPresentation } from '../utils/storage';
+import { forgetSavedVersion, loadPresentation, migrateFromLocalStorage, noteBeforeLeaving, savePresentation } from '../utils/storage';
 import { DEFAULT_BACKGROUND, DEFAULT_LAYOUT_SETTINGS, DEFAULT_NAME, parsePresentation, serializePresentation } from '../utils/presentation';
+
+/** A fresh object for each change that is not stored yet, or null. */
+let unsaved = null;
 
 /**
  * Writes the board to browser storage. A name means the user asked for it; without one it is an autosave.
- * Urgent means the page may be about to close.
  * @returns {Promise<boolean>} true only when it was written
  */
-const persist = async (fileName = null, urgent = false) => {
+const persist = async (fileName = null) => {
   const { getState: get, setState: set } = useStore;
   const manual = fileName !== null;
   if (get().storagePaused || (!manual && !get().autoSaveEnabled)) return false;
   if (manual) set({ isSaving: true, storageError: null }); // Autosaves stay silent, to prevent flicker
+  const saving = unsaved;
   try {
-    const data = serializePresentation(get());
-    if (urgent) noteBeforeLeaving(data);
-    await savePresentation('current', data);
+    await savePresentation('current', serializePresentation(get()));
+    if (unsaved === saving) unsaved = null;
     set({ lastSaved: Date.now(), lastSavedFileName: fileName ?? 'Auto Save', storageError: null });
     return true;
   } catch (error) {
-    set({ storageError: error.message });
+    set({ storageError: error.message, ...(error.name === 'ConflictError' && { storagePaused: true }) });
     return false;
   } finally {
     if (manual) set({ isSaving: false });
   }
 };
 
-let leaving = false;
 // The first change is written at once and the ones that follow when they settle, so little is ever waiting
-const autoSave = debounce(() => persist(null, leaving), 1000, { leading: true });
+const autoSave = debounce(() => persist(), 1000, { leading: true });
 
 /** saveToStorage() saves soon, once changes settle. saveToStorage('name') saves now, whatever is waiting. */
 const saveToStorage = Object.assign((fileName = null) => {
+  const { autoSaveEnabled } = useStore.getState();
+  if (fileName !== null || autoSaveEnabled) unsaved = {};
   if (fileName === null) return autoSave();
   autoSave.cancel();
   return persist(fileName);
 }, {
-  /** Writes a waiting autosave at once, in a way that survives the page closing. */
-  flush: () => {
-    leaving = true;
-    try {
-      return autoSave.flush();
-    } finally {
-      leaving = false;
-    }
+  /** For when the page may be about to close: whatever is not stored yet, a save under way included, is noted first. */
+  beforeLeaving: () => {
+    const state = useStore.getState();
+    if (unsaved && !state.storagePaused) noteBeforeLeaving(serializePresentation(state));
+    return autoSave.flush();
   },
+  flush: autoSave.flush,
 });
+
+/** The board is about to be replaced by the user's choice, so what is saved may be replaced too. */
+const allowReplacing = () => {
+  if (useStore.getState().storagePaused) forgetSavedVersion();
+};
 
 const useStore = create((set, get) => ({
   // State
@@ -153,14 +159,6 @@ const useStore = create((set, get) => ({
     return newCard;
   },
 
-  // Reserve multiple card IDs upfront for batch operations
-  reserveCardIds: (count) => {
-    const state = get();
-    const startId = state.currentCardId;
-    set({ currentCardId: state.currentCardId + count });
-    return Array.from({ length: count }, (_, i) => `card-${startId + i}`);
-  },
-
   updateCard: (cardId, updates) => set((state) => ({
     cards: state.cards.map(card =>
       card.id === cardId ? { ...card, ...updates } : card
@@ -224,7 +222,9 @@ const useStore = create((set, get) => ({
   resetView: () => set({ zoomLevel: 1, panX: 0, panY: 0 }),
 
   // Create a new blank presentation (clears all content)
-  newPresentation: () => set({
+  newPresentation: () => {
+    allowReplacing();
+    set({
     cards: [],
     textFields: [],
     groups: [],
@@ -245,10 +245,13 @@ const useStore = create((set, get) => ({
     editingTextField: null,
     selectedGroupId: null,
     editingGroupId: null,
-  }),
+  });
+  },
 
   // Replaces the whole board in one step with state from parsePresentation
-  applyPresentation: (state) => set({
+  applyPresentation: (state) => {
+    allowReplacing();
+    set({
     ...state,
     maximizedCard: null,
     editingTextField: null,
@@ -256,7 +259,8 @@ const useStore = create((set, get) => ({
     editingGroupId: null,
     storageError: null,
     storagePaused: false,
-  }),
+  });
+  },
 
   setInteractionMode: (mode) => set({ interactionMode: mode }),
 
@@ -1198,16 +1202,18 @@ const useStore = create((set, get) => ({
 
   loadFromStorage: async () => {
     try {
+      await migrateFromLocalStorage();
       const data = await loadPresentation('current');
       if (!data) {
         set({ storagePaused: false });
         return false;
       }
-      const { state, missingMedia } = parsePresentation(data, get());
+      const { state, missingMedia } = parsePresentation(data, useStore.getInitialState());
+      set({ storagePaused: false }); // It was read, so what is saved is known and stays guarded
       get().applyPresentation(state);
       if (missingMedia > 0) {
         get().setNotification({
-          message: `${missingMedia} card${missingMedia === 1 ? ' has' : 's have'} no media: earlier versions did not save videos. Please add ${missingMedia === 1 ? 'it' : 'them'} again.`,
+          message: `The media of ${missingMedia} card${missingMedia === 1 ? ' was' : 's were'} never saved. Please add ${missingMedia === 1 ? 'it' : 'them'} again.`,
           type: 'warning'
         });
       }

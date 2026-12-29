@@ -24,7 +24,7 @@ const OrientationModal = () => {
   const panY = useStore(state => state.panY);
   const setModalOpen = useStore(state => state.setModalOpen);
   const setPendingFiles = useStore(state => state.setPendingFiles);
-  const reserveCardIds = useStore(state => state.reserveCardIds);
+  const addCard = useStore(state => state.addCard);
   const saveToStorage = useStore(state => state.saveToStorage);
   const setNotification = useStore(state => state.setNotification);
 
@@ -33,9 +33,6 @@ const OrientationModal = () => {
       setModalOpen(false);
       return;
     }
-
-    // Reserve card IDs upfront to prevent duplicate IDs when processing multiple files
-    const reservedIds = reserveCardIds(pendingFiles.length);
 
     // Calculate base card dimensions based on orientation
     const baseWidth = orientation === 'landscape' ? 300 : 200;
@@ -107,17 +104,17 @@ const OrientationModal = () => {
     setPendingFiles([]);
 
     const results = await Promise.allSettled(pendingFiles.map(readMedia));
-    const newCards = results.flatMap(({ status, value }, index) => (status === 'rejected' ? [] : [{
-      id: reservedIds[index],
-      orientation,
-      mediaType: value.mediaType,
-      mediaSrc: value.mediaSrc,
-      videoFilename: value.mediaType === 'video' ? pendingFiles[index].name : null,
-      position: positions[index],
-      size: cardSize,
-      timestamp: Date.now()
-    }]));
-    useStore.setState((state) => ({ cards: [...state.cards, ...newCards] }));
+    results.forEach(({ status, value }, index) => {
+      if (status === 'rejected') return;
+      addCard({
+        orientation,
+        mediaType: value.mediaType,
+        mediaSrc: value.mediaSrc,
+        videoFilename: value.mediaType === 'video' ? pendingFiles[index].name : null,
+        position: positions[index],
+        size: cardSize
+      });
+    });
     saveToStorage();
 
     const failed = pendingFiles.filter((_, index) => results[index].status === 'rejected').map((file) => file.name);

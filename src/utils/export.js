@@ -3,6 +3,11 @@ import { saveAs } from 'file-saver';
 import useStore from '../store/useStore';
 import { FILE_VERSION, parsePresentation, serializePresentation } from './presentation';
 
+const MB = 1024 * 1024;
+const MAX_JSON = 450 * MB; // A browser cannot hold much more in one piece of text
+const MAX_UNPACKED = 1024 * MB; // A small ZIP can hold a huge file, on purpose or not
+const MAX_ITEMS = 5000;
+
 const KINDS = {
   json: { description: 'JSON Files', mime: 'application/json' },
   zip: { description: 'ZIP Archives', mime: 'application/zip' },
@@ -45,10 +50,16 @@ const saveFile = async (kind, { name, pick = false }, build) => {
     if (error.name === 'AbortError') return null;
     throw error;
   }
-  const writable = await handle.createWritable();
   const chosen = withoutExtension(handle.name);
-  await writable.write(new Blob([await build(chosen)], { type: mime }));
-  await writable.close();
+  const content = new Blob([await build(chosen)], { type: mime });
+  const writable = await handle.createWritable();
+  try {
+    await writable.write(content);
+    await writable.close();
+  } catch (error) {
+    await Promise.resolve(writable.abort?.()).catch(() => {});
+    throw error;
+  }
   return chosen;
 };
 
@@ -59,7 +70,12 @@ const currentPresentation = (name) => {
 };
 
 /** One file with everything in it, videos included. */
-export const exportToJSON = (options = {}) => saveFile('json', options, (name) => JSON.stringify(currentPresentation(name), null, 2));
+export const exportToJSON = async (options = {}) => {
+  // Before the file is chosen: choosing an existing file already empties it
+  const size = useStore.getState().cards.reduce((sum, card) => sum + (card.mediaSrc?.length ?? 0), 0);
+  if (size > MAX_JSON) throw new Error('The videos are too large for a single file. Use Export as ZIP instead.');
+  return saveFile('json', options, (name) => JSON.stringify(currentPresentation(name), null, 2));
+};
 
 /** A folder with the videos as ordinary files next to presentation.json. */
 export const exportToZip = (options = {}) => saveFile('zip', options, (name) => {
@@ -86,11 +102,45 @@ media/ holds the videos.
   return zip.generateAsync({ type: 'blob' });
 });
 
-const readZip = async (file) => {
+const asDataUrl = (blob) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(blob);
+});
+
+/** Unpacks files from a ZIP, each one once, and stops as soon as together they grow past the limit. */
+const unpacker = (zip, limit) => {
+  let total = 0;
+  const done = new Map();
+  const unpack = (path) => new Promise((resolve, reject) => {
+    const chunks = [];
+    const stream = zip.file(path).internalStream('uint8array');
+    stream
+      .on('data', (chunk) => {
+        total += chunk.length;
+        if (total > limit) {
+          stream.pause();
+          reject(new Error('The ZIP file is too large to open.'));
+        } else {
+          chunks.push(chunk);
+        }
+      })
+      .on('error', reject)
+      .on('end', () => resolve(chunks))
+      .resume();
+  });
+  return (path) => {
+    if (!done.has(path)) done.set(path, unpack(path));
+    return done.get(path);
+  };
+};
+
+const readZip = async (file, limit) => {
   const zip = await JSZip.loadAsync(file);
-  const json = zip.file('presentation.json');
-  if (!json) throw new Error('There is no presentation.json in this ZIP file.');
-  const data = JSON.parse(await json.async('text'));
+  if (!zip.file('presentation.json')) throw new Error('There is no presentation.json in this ZIP file.');
+  const unpack = unpacker(zip, limit);
+  const data = JSON.parse(await new Blob(await unpack('presentation.json')).text());
   if (!Array.isArray(data?.cards)) return data;
 
   const cards = await Promise.all(data.cards.map(async (card) => {
@@ -100,7 +150,7 @@ const readZip = async (file) => {
     return {
       ...card,
       videoFilename: card.videoFilename ?? card.mediaPath.replace(/^media\//, ''),
-      mediaSrc: `data:${mime};base64,${await video.async('base64')}`,
+      mediaSrc: await asDataUrl(new Blob(await unpack(card.mediaPath), { type: mime })),
     };
   }));
   return { ...data, cards };
@@ -110,15 +160,18 @@ const readZip = async (file) => {
  * Reads and checks a presentation file. The board is not touched, so a bad file costs nothing.
  * Hand the state it returns to applyPresentation.
  */
-export const readPresentationFile = async (file) => {
+export const readPresentationFile = async (file, { maxUnpacked = MAX_UNPACKED } = {}) => {
   const kind = file.name.split('.').pop().toLowerCase();
   if (!Object.hasOwn(KINDS, kind)) throw new Error('Please choose a .json or .zip file saved by Showcase.');
   let data;
   try {
-    data = kind === 'zip' ? await readZip(file) : JSON.parse(await file.text());
+    data = kind === 'zip' ? await readZip(file, maxUnpacked) : JSON.parse(await file.text());
   } catch (cause) {
     if (cause instanceof SyntaxError) throw new Error('The file is damaged or is not a Showcase presentation.', { cause });
     throw cause;
   }
-  return parsePresentation(data, useStore.getState());
+  for (const key of ['cards', 'textFields', 'groups']) {
+    if (data?.[key]?.length > MAX_ITEMS) throw new Error('The presentation holds more than this app can show.');
+  }
+  return parsePresentation(data, useStore.getInitialState());
 };

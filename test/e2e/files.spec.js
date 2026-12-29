@@ -64,18 +64,56 @@ test('a file that is not media is named, and the others are added', async ({ pag
   await expect(page.getByText('Could not add notes.pdf')).toBeVisible();
 });
 
-test('a change made just before leaving is kept', async ({ page }) => {
+for (const names of [['Only'], ['First', 'Second', 'Third']]) {
+  test(`${names.length} change(s) made just before leaving are kept`, async ({ page }) => {
+    await addMedia(page, [image('a.png')]);
+    await savedToStorage(page);
+    const name = page.getByPlaceholder('Untitled Presentation');
+    for (const value of names) {
+      await name.fill(value);
+      await name.press('Enter');
+    }
+    await page.goto('about:blank');
+    await page.goto('/');
+    await expect(name).toHaveValue(names.at(-1));
+    await expect(cards(page)).toHaveCount(1);
+    expect((await mediaSources(page))[0]).toContain('data:image/png');
+  });
+}
+
+test('a tab with an older board does not overwrite a newer one', async ({ page, context }) => {
   await addMedia(page, [image('a.png')]);
-  await expect(cards(page)).toHaveCount(1);
   await savedToStorage(page);
-  const name = page.getByPlaceholder('Untitled Presentation');
-  for (const value of ['First', 'Second', 'Third']) {
-    await name.fill(value);
-    await name.press('Enter');
-  }
-  await page.goto('about:blank');
-  await page.goto('/');
-  await expect(name).toHaveValue('Third');
-  await expect(cards(page)).toHaveCount(1);
-  expect((await mediaSources(page))[0]).toContain('data:image/png');
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(cards(other)).toHaveCount(1);
+  await addMedia(page, [image('b.png')]);
+  await expect(cards(page)).toHaveCount(2);
+  await page.waitForTimeout(1200); // the autosave
+
+  await other.getByTitle('Zoom In').click();
+  await expect(other.getByText('Storage Issue')).toHaveAttribute('title', /another tab/);
+  await other.reload();
+  await expect(cards(other)).toHaveCount(2);
+});
+
+test('loading a file over saved work that cannot be opened asks first', async ({ page }) => {
+  await page.evaluate(() => new Promise((done, fail) => {
+    const request = indexedDB.open('ShowcaseDB');
+    request.onsuccess = () => {
+      const tx = request.result.transaction('presentations', 'readwrite');
+      tx.objectStore('presentations').put({ id: 'current', timestamp: 1, data: { precious: true } });
+      tx.oncomplete = () => { request.result.close(); done(); };
+      tx.onerror = fail;
+    };
+  }));
+  await page.reload();
+  await expect(page.getByText('Storage Issue')).toBeVisible();
+
+  const messages = [];
+  page.on('dialog', async (dialog) => { messages.push(dialog.message()); await dialog.dismiss(); });
+  await loadFile(page, { name: 'good.json', mimeType: 'application/json', buffer: Buffer.from('{"projectName":"Other","cards":[]}') });
+  await expect.poll(() => messages.length).toBe(1);
+  expect(messages[0]).toContain('replaces the saved work for good');
+  await expect(page.getByPlaceholder('Untitled Presentation')).toHaveValue('Untitled Presentation');
 });
