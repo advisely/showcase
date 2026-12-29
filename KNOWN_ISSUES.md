@@ -15,3 +15,5 @@ See [REFACTOR.md](./REFACTOR.md) for what each part of the code has been through
 | KI-009 | Files | Low | Media still being read when another presentation is opened are added to that one | v2.5.0 review |
 | KI-010 | Files | Low | A ZIP export that fails while it is built can leave the chosen file empty. The save dialog has to open first, or the browser refuses it | v2.5.0 review |
 | KI-012 | Groups | Low | Opening a group always lays its cards out again, so a place given to a card by hand inside an open group is lost once the group is closed | v2.5.0 review |
+| KI-013 | Presenting | Low | Exported files include the notes of the scenes, so whoever gets the file can read them. Accepted and documented; an export without notes would be a new option | v2.5.0 review |
+| KI-014 | Packages | Low | New major versions wait: Vite 8 with its React plugin 6, Framer Motion 15. See PACKAGES.md | v2.5.0 |

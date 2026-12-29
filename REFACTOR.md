@@ -79,7 +79,7 @@ Last update: **2026-12-29, v2.5.0**
 
 | Block | Risk | Simplify | Review | Security | Tests: happy | Tests: non-happy | Tests: edge | Mutation | Failure handling | Performance |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **Toolbar** `src/components/Toolbar.jsx` without the file handlers, `SettingsMenu.jsx` | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record |
+| **Toolbar** `src/components/Toolbar.jsx` without the file handlers, `SettingsMenu.jsx` | Normal | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | None on record |
 | **Notices and errors** `src/components/Toast.jsx`, `ErrorBoundary.jsx`; store: `setNotification` | Normal | None on record | None on record | None on record | None on record | None on record | None on record | None on record | None on record | n/a |
 | **Design tokens** `src/lib/theme.js`, `src/lib/animations.js` | Normal | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | Changed lines, 2026-12-29, v2.5.0 | None on record | None on record | None on record | None on record | None on record | n/a |
 
